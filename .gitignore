@@ -1,0 +1,14 @@
+# OS
+.DS_Store
+
+# 환경 변수와 비밀 값
+.env
+.env.*
+!.env.example
+
+# 에디터
+.idea/
+.vscode/
+
+# 로그
+*.log

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>민턴매치 앱 시안</title>
+<meta name="claude:search" content="배드민턴 매칭 앱의 눌러 볼 수 있는 시안. 참가자가 모집 글을 찾아 로그인하고 신청하는 흐름과, 주최자가 급수별로 모집하고 신청자를 승인하는 흐름을 휴대전화 화면에서 체험한다. 초록색 코트 바닥 위에 흰 앱 화면이 놓인 모습. 앱 프로토타입, 클릭 목업.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light;--court:#0b5a3c;--deep:#073d29;--ink:#10231b;--sub:#53645c;--line:#dfe6e2;--soft:#f1f5f2;--hit:#ffe14a;--bad:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--court);color:#fff;font:16px/1.5 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
+:focus-visible{outline:3px solid #1f6fff;outline-offset:2px}
+.page{position:relative;max-width:1120px;margin:auto;padding:36px 24px 56px;display:grid;grid-template-columns:minmax(0,1fr) 390px minmax(0,1fr);gap:40px;align-items:start}
+.lines{position:absolute;inset:0;width:100%;height:100%;opacity:.28;pointer-events:none}
+.side{position:relative}
+h1{font-size:36px;line-height:1.1;margin:0 0 12px;font-weight:800;letter-spacing:-.02em}
+.side p{margin:0 0 20px;color:#e3f1ea}
+.side h2{font-size:16px;margin:24px 0 8px}
+.role{display:grid;grid-template-columns:1fr 1fr;background:var(--deep);border-radius:12px;padding:4px}
+.role button{min-height:44px;border-radius:9px;text-align:center;font-weight:700;color:#d5e9df}
+.role [aria-pressed=true]{background:#fff;color:var(--ink)}
+.jump{display:flex;flex-wrap:wrap;gap:8px}
+.jump button{min-height:44px;padding:0 14px;border-radius:10px;background:var(--deep);font-weight:600}
+.jump button:hover{background:#052f1f}
+.jump .ev{background:var(--hit);color:var(--ink)}.jump .ev:hover{background:#fff0a0}
+.note{font-size:14px;color:#d5e9df}
+.phone{position:relative;background:#fff;color:var(--ink);height:800px;border-radius:40px;border:9px solid #0a1712;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 0 -6px #06311f}
+.top{display:flex;align-items:center;gap:4px;min-height:60px;padding:10px 20px 4px;flex:none}
+.top h3{font-size:22px;font-weight:800;margin:0;flex:1;letter-spacing:-.02em;outline:0}
+.back{width:44px;height:44px;margin-left:-12px;display:grid;place-items:center}
+.body{flex:1;overflow-y:auto;padding:8px 20px 24px}
+.foot{flex:none;padding:12px 20px 18px;border-top:1px solid var(--line);display:flex;gap:8px}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);padding:4px 8px 10px}
+.tabs button{min-height:52px;text-align:center;font-size:13px;font-weight:600;color:var(--sub);display:grid;place-items:center;align-content:center;gap:2px;position:relative}
+.tabs [aria-current]{color:var(--court);font-weight:800}
+.dot{position:absolute;top:4px;left:calc(50% + 8px);min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:13px;line-height:18px;padding:0 5px;text-align:center}
+.btn{min-height:52px;border-radius:14px;background:var(--court);color:#fff;font-weight:700;text-align:center;flex:1;padding:0 16px;width:100%}
+.btn.alt{background:var(--soft);color:var(--ink)}.btn.bad{background:#fbeae8;color:var(--bad)}
+.btn:disabled{background:#e6ebe8;color:#5f6d66;cursor:default}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:4px 20px 8px;scrollbar-width:none}
+.wrap{flex-wrap:wrap;margin:0;padding:4px 0}
+.chip{flex:none;min-height:44px;padding:0 14px;border-radius:12px;background:var(--soft);font-weight:600;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff}
+.card{display:block;width:100%;padding:18px 0;border-bottom:1px solid var(--line)}
+.when{font-size:19px;font-weight:800;letter-spacing:-.01em;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.muted{color:var(--sub);font-size:15px}
+.tag{font-size:13px;font-weight:700;padding:3px 8px;border-radius:7px;background:var(--soft);white-space:nowrap;flex:none}
+.tag.hit{background:var(--hit)}.tag.ok{background:var(--court);color:#fff}.tag.no{background:#fbeae8;color:var(--bad)}
+.line{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+.g{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.gA{background:#083524;color:#fff}.gB{background:#1b7049;color:#fff}.gC{background:#6cc195}.gD{background:#b5e2c7}.g초심{background:#e4f5ea}
+.gx{border:2px dashed #8a9b92;color:var(--sub);font-size:13px}.gm{background:var(--hit);border:2px dashed var(--ink);color:var(--ink)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.slot{padding:12px 14px;border-radius:12px;background:var(--soft);margin-top:8px}.slot.hit{background:#fff6bf}
+.sec{font-size:16px;font-weight:800;margin:24px 0 8px}
+label,.lab{display:block;font-weight:700;font-size:15px;margin:18px 0 6px}
+input[type=text],select,textarea{width:100%;min-height:48px;border:1px solid #9aa9a1;border-radius:12px;padding:10px 12px;background:#fff;font-size:16px}
+textarea{resize:none;height:84px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;height:44px;border-radius:12px;background:var(--soft);text-align:center;font-size:22px;font-weight:700}
+.step b{min-width:32px;text-align:center}
+.pick{display:flex;gap:12px;align-items:center;width:100%;min-height:64px;padding:10px 12px;border-radius:14px;border:2px solid var(--line);margin-top:8px}
+.pick[aria-pressed=true]{border-color:var(--court);background:#eef7f1}
+.pick span:last-child{font-size:15px;color:var(--sub)}.pick b{display:block;color:var(--ink)}
+.bar{height:5px;border-radius:3px;background:var(--line);margin:4px 0 18px}.bar i{display:block;height:100%;border-radius:3px;background:var(--court)}
+.err{color:var(--bad);font-weight:600;margin:12px 0 0}
+.big{font-size:26px;line-height:1.25;font-weight:800;margin:12px 0 8px;letter-spacing:-.02em}
+.log{width:100%;min-height:52px;border-radius:14px;text-align:center;font-weight:700;margin-top:10px;border:1px solid transparent}
+.toast{position:absolute;left:20px;right:20px;bottom:96px;background:var(--ink);color:#fff;padding:14px 16px;border-radius:14px;font-weight:600}
+.sheet{position:absolute;inset:0;background:#0a1712a8;display:flex;align-items:flex-end}
+.sheet>div{background:#fff;width:100%;padding:24px 20px;border-radius:24px 24px 0 0}
+.sheet>div:focus{outline:0}
+.field{width:100%;min-height:48px;border:1px solid #9aa9a1;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;font-weight:600}
+.mv{width:44px;height:44px;font-size:28px;text-align:center;border-radius:12px;background:var(--soft)}.mv:disabled{opacity:.35;cursor:default}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:10px;text-align:center}
+.cal span{font-size:14px;color:var(--sub);padding:6px 0}
+.cal button{height:46px;border-radius:12px;text-align:center;font-weight:600;position:relative}
+.cal button:hover:enabled{background:var(--soft)}.cal button:disabled{color:#8b9891;font-weight:400;cursor:default}
+.cal [aria-pressed=true],.cal [aria-pressed=true]:hover:enabled{background:var(--court);color:#fff}
+.cal em{position:absolute;left:calc(50% - 3px);bottom:5px;width:6px;height:6px;border-radius:50%;background:var(--court)}.cal [aria-pressed=true] em{background:var(--hit)}
+.msg{max-width:78%;padding:10px 14px;border-radius:16px;background:var(--soft);margin:4px 0 12px;width:fit-content}
+.msg.me{background:var(--court);color:#fff;margin-left:auto}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid var(--line);margin:16px 0;text-align:center}
+.stat div{padding:14px 4px;font-size:14px;color:var(--sub)}.stat b{display:block;font-size:24px;color:var(--ink)}
+@media(max-width:1060px){.lines{display:none}.page{grid-template-columns:minmax(0,390px);justify-content:center;gap:20px;padding:24px 16px 48px}h1{font-size:32px}.side p{margin-bottom:14px}}
+</style>
+</head>
+<body>
+<main class="page">
+<svg class="lines" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="#fff"><path vector-effect="non-scaling-stroke" stroke-width="4" d="M.5 1H99.5V99H.5ZM.5 56H99.5M.5 90H99.5M7 56V99M93 56V99M50 56V99"/></svg>
+<section class="side">
+<h1>민턴매치<br>앱 시안</h1>
+<p>역할을 바꿔 가며 눌러 보세요. 참가자가 신청하면 주최자 화면에 그대로 나타납니다.</p>
+<div class="role" id="role"></div>
+<p class="note" style="margin-top:14px">서비스 이름, 사람, 체육관, 가격은 모두 예시이며, 오늘은 12월 22일로 고정되어 있습니다.</p>
+</section>
+<section class="phone" id="phone" aria-label="앱 화면"></section>
+<section class="side" id="panel"></section>
+</main>
+<script>
+{
+const G=['A','B','C','D','초심'];
+const GD={초심:'시작한 지 얼마 안 됐고 대회 경험이 없어요',D:'기본 타구와 경기 규칙을 알아요',C:'복식 로테이션이 익숙해요',B:'지역 대회에서 꾸준히 입상해요',A:'동호인 최상위 수준이에요'};
+const W=['일','월','화','수','목','금','토'],TODAY=new Date(2026,11,22),MAX=new Date(2027,1,20);
+const key=d=>String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0');
+const dt=k=>{const[a,b]=k.split('/').map(Number);return new Date(a===12?2026:2027,a-1,b)};
+const GU=['강남구','강동구','강북구','강서구','관악구','광진구','구로구','금천구','노원구','도봉구','동대문구','동작구','마포구','서대문구','서초구','성동구','성북구','송파구','양천구','영등포구','용산구','은평구','종로구','중구','중랑구','고양시 덕양구','고양시 일산동구','고양시 일산서구'];
+const h=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const m=(name,g,by)=>({name,g,by});
+const fresh=()=>({role:'guest',err:'',toast:'',sheet:null,
+ nav:{guest:[{s:'find'}],host:[{s:'my'}]},
+ me:{guest:{name:'',sex:'',g:'',areas:[],log:false,step:1,agree:false},host:{name:'재훈',sex:'남',g:'C',areas:['은평구'],log:true}},
+ day:'',areas:[],mine:true,msg:'',chat:'',want:null,
+ posts:[
+ {id:1,type:'개인',d:'12/27',t:'14:00~17:00',gu:'은평구',place:'한빛체육관 2번 코트',fee:'8,000',host:'재훈',sex:'무관',note:'콕은 제가 준비합니다. 실내화만 챙겨 오세요.',slots:[{gs:['B','C'],cap:4},{gs:['D','초심'],cap:2}],
+  mem:[m('재훈','C','host'),m('도윤','B','신청'),m('서연','C','초대'),m('현우','C','신청'),m('하은','D','초대')],
+  apps:[{name:'태오',g:'B',sex:'남',plays:12,no:0,tog:3,msg:'지난번에 재미있었습니다. 또 치고 싶어요!'},{name:'유나',g:'C',sex:'여',plays:4,no:1,tog:0,msg:'은평구에 살아서 가까워요.'}],
+  chat:[['서연','일요일에 봬요!'],['재훈','2번 코트입니다. 10분 전에 오시면 돼요.']]},
+ {id:2,type:'모임 게스트',d:'12/26',t:'10:00~13:00',gu:'고양시 일산동구',place:'누리배드민턴장',fee:'10,000',host:'은지',sex:'무관',note:'정기 모임에 게스트를 모십니다. 처음 오시는 분은 제가 같이 쳐 드려요.',slots:[{gs:['C'],cap:2},{gs:['D','초심'],cap:3}],
+  mem:[m('은지','B','host'),m('회원','C','확보'),m('회원','C','확보'),m('회원','D','확보'),m('지호','C','신청')],apps:[],chat:[]},
+ {id:3,type:'개인',d:'12/26',t:'18:00~21:00',gu:'고양시 덕양구',place:'솔밭체육관 1번 코트',fee:'7,000',host:'민석',sex:'무관',note:'복식 위주로 돌아가면서 칩니다.',slots:[{gs:['C','D'],cap:5}],
+  mem:[m('민석','C','host'),m('가은','D','신청'),m('준서','C','신청')],apps:[],chat:[]},
+ {id:4,type:'개인',d:'12/23',t:'20:00~22:00',gu:'마포구',place:'강변체육관',fee:'9,000',host:'성호',sex:'무관',note:'',slots:[{gs:['A','B'],cap:3}],
+  mem:[m('성호','A','host'),m('민재','B','신청')],apps:[],chat:[]}],
+ st:{},f:null});
+const form=()=>({step:1,type:'개인',d:'12/27',a:'14:00',b:'17:00',gu:'은평구',place:'',slots:[{hi:'B',lo:'C',cap:4},{hi:'D',lo:'초심',cap:2}],have:{A:0,B:0,C:0,D:0,초심:0},fee:'',sex:'무관',note:''});
+let S=fresh(),tm;
+const me=()=>S.me[S.role],nav=()=>S.nav[S.role],cur=()=>nav().at(-1),P=id=>S.posts.find(p=>p.id===+id);
+const rng=a=>a.length>1?a[0]+'~'+a.at(-1):a[0];
+const cnt=(p,s)=>p.mem.filter(x=>x.by!=='host'&&x.by!=='확보'&&s.gs.includes(x.g)).length;
+const left=(p,s)=>Math.max(0,s.cap-cnt(p,s));
+const mySlot=(p,g=me().g)=>p.slots.find(s=>s.gs.includes(g));
+const mine=p=>me().log&&p.host===me().name;
+const sexOk=p=>!me().sex||p.sex==='무관'||p.sex[0]===me().sex;
+const fit=p=>{const s=me().g&&!mine(p)&&sexOk(p)&&mySlot(p);return s&&left(p,s)?s:null};
+const wd=d=>W[dt(d).getDay()];
+const inDay=p=>!S.day||(S.day==='wk'?['12/26','12/27'].includes(p.d):p.d===S.day);
+const when=p=>`${wd(p.d)} ${p.d} ${p.t}`;
+const ga=g=>g==='초심'?'초':g;
+const tok=g=>`<span class="g g${g}" title="${g}" aria-label="${g}">${ga(g)}</span>`;
+const line=p=>{const g=fit(p)?me().g:'';return `<span class="line">${[...p.mem].sort((a,b)=>G.indexOf(a.g)-G.indexOf(b.g)).map(x=>tok(x.g)).join('')}${p.slots.map(s=>Array(left(p,s)).fill(`<span class="g ${s.gs.includes(g)?'gm':'gx'}" aria-label="빈자리 ${rng(s.gs)}">+</span>`).join('')).join('')}</span>`};
+const comp=p=>G.map(g=>[g,p.mem.filter(x=>x.g===g).length]).filter(x=>x[1]).map(x=>`${x[0]} ${x[1]}명`).join(' · ');
+const go=(s,o={})=>{nav().push({s,...o});S.err=''};
+const root=s=>{S.nav[S.role]=[{s}];S.err=''};
+const toast=t=>{S.toast=t;clearTimeout(tm);tm=setTimeout(()=>{S.toast='';document.querySelector('.toast')?.remove()},3200)};
+const B=(a,t,c='btn',x='')=>`<button class="${c}" data-a="${a}" ${x}>${t}</button>`;
+const top_=(t,back=1)=>`<div class="top">${back?`<button class="back" data-a="back" aria-label="뒤로"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>`:''}<h3 tabindex="-1">${t}</h3>`;
+const scr=(t,b,f='',o={})=>`${top_(t,!o.tab)}${o.r||''}</div><div class="body">${b}${S.err?`<p class="err" role="alert">${S.err}</p>`:''}</div>${f?`<div class="foot">${f}</div>`:''}${o.tab?tabs(o.tab):''}`;
+const pend=()=>S.posts.filter(p=>p.host===S.me.host.name).reduce((n,p)=>n+p.apps.length,0);
+const IC={find:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',my:'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4',chat:'M4 5h16v11H10l-5 4v-4H4z',me:'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-5 15-5 16 0'};
+const tabs=t=>`<nav class="tabs" aria-label="하단 메뉴">${[['find','찾기'],['my','내 모임'],['chat','채팅'],['me','내 정보']].map(([k,n])=>`<button data-a="tab:${k}" ${t===k?'aria-current="page"':''}><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${IC[k]}"/></svg>${n}${k==='my'&&S.role==='host'&&pend()?`<span class="dot">${pend()}</span>`:''}</button>`).join('')}</nav>`;
+const chip=(a,t,on)=>`<button class="chip" data-a="${a}" aria-pressed="${!!on}">${t}</button>`;
+const opt=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
+const card=(p,a='open')=>{const hit=fit(p);return `<button class="card" data-a="${a}:${p.id}"><span class="when">${when(p)}${hit?'<span class="tag hit">내 급수 자리</span>':p.slots.some(s=>s.gs.includes('초심')&&left(p,s))?'<span class="tag">초보 환영</span>':''}</span><span>${h(p.gu)} ${h(p.place)}</span>${line(p)}<span class="muted">${p.slots.map(s=>`${rng(s.gs)} ${left(p,s)?left(p,s)+'자리':'마감'}`).join(' · ')}<br>${p.type} · ${p.fee?h(p.fee)+'원':'무료'}</span></button>`};
+const gate=(t,k)=>scr(t,`<p class="big">가입하면 쓸 수 있어요</p><p class="muted">모집 글은 가입하지 않아도 볼 수 있어요. 신청하거나 모임을 열 때만 가입이 필요해요.</p><br>${B('login','가입하고 시작하기')}`,'',{tab:k});
+const cal=c=>{const f=new Date(c.y,c.mo,1),n=new Date(c.y,c.mo+1,0).getDate(),sel=c.to==='form'?S.f.d:S.day,mv=(d,t,l,off)=>B('calmv:'+d,t,'mv',`aria-label="${l}" ${off?'disabled':''}`);
+ return `<div class="row">${mv(-1,'‹','이전 달',f<=TODAY)}<b style="font-size:19px">${c.y}년 ${c.mo+1}월</b>${mv(1,'›','다음 달',new Date(c.y,c.mo+1,1)>MAX)}</div><div class="cal">${W.map(w=>`<span>${w}</span>`).join('')}${Array(f.getDay()).fill('<i></i>').join('')}${Array.from({length:n},(_,i)=>{const d=new Date(c.y,c.mo,i+1),k=key(d),q=c.to==='find'?S.posts.filter(p=>p.d===k&&!mine(p)).length:0;return `<button data-a="calpick:${k}" aria-pressed="${sel===k}" aria-label="${c.mo+1}월 ${i+1}일 ${W[d.getDay()]}요일${q?', 모임 '+q+'개':''}" ${d<TODAY||d>MAX?'disabled':''}>${i+1}${q?'<em></em>':''}</button>`}).join('')}</div>${c.to==='find'?'<p class="muted" style="margin:10px 0">점이 있는 날에 모임이 있어요.</p>'+B('calclr','모든 날짜 보기','btn alt'):'<p class="muted" style="margin:10px 0 0">오늘부터 60일 뒤까지 고를 수 있어요.</p>'}`};
+const SH={
+cancel:()=>['취소 확인',`<p class="big" style="margin-top:0">정말 취소할까요?</p><p class="muted">시작까지 24시간이 남지 않았을 때 취소하면 늦은 취소로 기록돼요.</p><div class="row">${B('shno','그대로 두기','btn alt')}${B('shok','취소하기','btn bad')}</div>`],
+cal:c=>['날짜 선택',cal(c)],
+area:()=>['동네 선택',`<p class="big" style="margin-top:0">어느 동네를 볼까요?</p><div class="chips wrap" style="max-height:380px;overflow-y:auto">${[...GU].sort((a,b)=>b.startsWith('고양')-a.startsWith('고양')).map(a=>chip('area:'+a,a,S.areas.includes(a))).join('')}</div><div class="row" style="margin-top:12px">${B('arclr','모든 동네','btn alt')}${B('shno','모임 보기')}</div>`]};
+const V={
+find(){const u=me();let L=S.posts.filter(p=>inDay(p)&&(!S.areas.length||S.areas.includes(p.gu))&&!mine(p)).sort((a,b)=>dt(a.d)-dt(b.d)||a.t.localeCompare(b.t));const qs=[['12/22','오늘'],['12/23','내일'],['wk','이번 주말']],oth=S.day&&!qs.some(q=>q[0]===S.day);if(u.g&&S.mine)L=L.filter(fit);
+ return scr('모임 찾기',`<div class="chips">${chip('calopen:find',oth?`${S.day} (${wd(S.day)}) ▾`:'날짜 선택 ▾',oth)}${qs.map(q=>chip('day:'+q[0],q[1],S.day===q[0])).join('')}</div>
+ <div class="chips">${chip('aropen',S.areas.length?h(S.areas[0].replace('고양시 ',''))+(S.areas.length>1?` 외 ${S.areas.length-1}곳`:'')+' ▾':'동네 선택 ▾',S.areas.length)}${u.g?chip('mine',`내 급수(${u.g})만`,S.mine):''}</div>
+ ${L.length?L.map(p=>card(p)).join(''):`<p class="big">조건에 맞는 모임이<br>아직 없어요</p><p class="muted">자리가 나면 알려 드릴까요? 직접 모임을 열어 사람을 모을 수도 있어요.</p><br>${B('alarm','빈자리 알림 받기')}<br><br>${B('new','직접 모임 열기','btn alt')}<br><br>${B('clear','조건 모두 지우기','btn alt')}`}`,'',{tab:'find',r:B('new','모임 열기','chip')})},
+detail({id}){const p=P(id),u=me(),s=u.g&&mySlot(p),st=S.st[id];let f;
+ if(mine(p))f=B('manage:'+id,'모임 관리');
+ else if(S.role==='guest'&&st)f=B('status:'+id,st==='ok'?'참가가 확정됐어요':'승인을 기다리고 있어요','btn alt');
+ else if(u.log&&!sexOk(p))f=B('x',`${p.sex} 신청할 수 있어요`,'btn','disabled');
+ else if(u.log&&!s)f=B('x',`${u.g} 급수는 모집하지 않아요`,'btn','disabled');
+ else if(u.log&&!left(p,s))f=B('x',`${rng(s.gs)} 자리가 모두 찼어요`,'btn','disabled');
+ else f=B('apply:'+id,'신청하기');
+ return scr('모집 글',`<p class="big">${when(p)}</p><p style="margin:0">${h(p.gu)} ${h(p.place)}</p><p class="muted" style="margin:4px 0 0">${p.type} · ${p.fee?h(p.fee)+'원':'무료'} · 성별 ${p.sex}</p>
+ <p class="sec">지금 모인 사람 ${p.mem.length}명</p>${line(p)}<p style="margin:0">${comp(p)}</p>
+ <p class="sec">남은 자리</p>${p.slots.map(x=>`<div class="slot row ${x===s?'hit':''}"><span><b>${rng(x.gs)}</b> <span class="muted">${x.cap}명 모집</span></span><span>${x===s?'<span class="tag hit">내 급수</span> ':''}<b>${left(p,x)?left(p,x)+'자리':'마감'}</b></span></div>`).join('')}
+ <p class="sec">주최자 ${h(p.host)}의 한마디</p><p style="margin:0">${h(p.note||'남긴 말이 없어요.')}</p>`,f,{r:B('share','공유','chip')})},
+login(){return scr('',`<p class="big">3초 만에 가입하고<br>빈자리에 신청하세요</p><p class="muted">모임마다 따로 가입하지 않아도 돼요.</p><br>
+ ${[['카카오','#FEE500','#191600'],['네이버','#03C75A','#062b14'],['구글','#fff','#1f1f1f','#8d9992'],['Apple','#000','#fff'],['Facebook','#0f62d6','#fff']].map(x=>`<button class="log" data-a="terms" style="background:${x[1]};color:${x[2]};border-color:${x[3]||x[1]}">${x[0]}로 계속하기</button>`).join('').replace('구글로','Google로').replace('Facebook로','Facebook으로')}
+ <p class="muted" style="margin-top:18px;font-size:14px">다음에 올 때는 마지막에 사용한 로그인에 표시가 나와요. 실제 버튼은 각 회사의 디자인 기준을 따릅니다.</p>`)},
+terms(){const a=me().agree;return scr('약관 동의',`<p class="big">시작하기 전에<br>확인해 주세요</p><button class="pick" data-a="agree" aria-pressed="${a}"><span class="g ${a?'gB':'gx'}">${a?'✓':''}</span><span><b>모두 동의합니다</b>만 14세 이상이며, 이용약관과 개인정보 처리방침에 동의해요</span></button>`,B('agreed','다음','btn',a?'':'disabled'))},
+profile(){const u=me(),n=u.step;return scr('프로필 만들기',`<div class="bar" role="img" aria-label="3단계 중 ${n}단계"><i style="width:${n/3*100}%"></i></div>${
+ n===1?`<p class="big">어떻게 불러 드릴까요?</p><label for="nm">닉네임</label><input type="text" id="nm" maxlength="10" data-b="name" value="${h(u.name)}" placeholder="예: 콕콕이"><p class="lab">성별</p><div class="two">${['여','남'].map(x=>chip('sex:'+x,x+'성',u.sex===x)).join('')}</div>`:
+ n===2?`<p class="big">급수를 골라 주세요</p><p class="muted">잘 모르겠으면 설명을 보고 가까운 것을 고르세요. 나중에 바꿀 수 있어요.</p>${[...G].reverse().map(g=>`<button class="pick" data-a="g:${g}" aria-pressed="${u.g===g}">${tok(g)}<span><b>${g}</b>${GD[g]}</span></button>`).join('')}`:
+ `<p class="big">주로 어디서 치나요?</p><p class="muted">3곳까지 고를 수 있어요. 이 동네에 자리가 나면 알려 드려요. (${u.areas.length}/3)</p><div class="chips wrap">${GU.map(a=>chip('ar:'+a,a,u.areas.includes(a))).join('')}</div>`}`,B('pnext',n<3?'다음':'가입 완료'))},
+notify(){const u=me();return scr('',`<p class="big">${h(u.name)} 님,<br>자리가 나면 바로 알려 드릴까요?</p><p>${h(u.areas.join(', '))}에 <b>${u.g} 급수</b> 자리가 생기거나, 신청이 승인되면 알려 드려요.</p><p class="muted">알림 종류는 언제든 바꿀 수 있어요.</p>`,B('nskip:0','나중에','btn alt')+B('nskip:1','알림 받기'))},
+apply({id}){const p=P(id),s=mySlot(p);return scr('신청하기',`<p class="big">${when(p)}</p><p style="margin:0">${h(p.gu)} ${h(p.place)}</p><div class="slot hit row"><span><b>${rng(s.gs)}</b> 자리에 신청해요</span>${tok(me().g)}</div><label for="ms">주최자에게 한마디 (선택)</label><textarea id="ms" data-b="msg" maxlength="80" placeholder="예: 시작한 지 3개월 됐어요. 잘 부탁드려요!">${h(S.msg)}</textarea><p class="muted">승인 전에는 자유롭게 취소할 수 있어요.</p>`,B('send:'+id,'신청 보내기'))},
+status({id}){const p=P(id),ok=S.st[id]==='ok';return scr('내 신청',`<p class="big">${ok?'참가가 확정됐어요':`${h(p.host)} 님이<br>확인하고 있어요`}</p><p class="muted">${ok?'채팅방에서 인사를 나눠 보세요.':'승인되면 알려 드리고 채팅방을 열어 드려요.'}</p>${card(p)}`,B('cancel:'+id,ok?'참가 취소':'신청 취소','btn bad')+(ok?B('room:'+id,'채팅방 가기'):B('tab:find','더 둘러보기')))},
+my(){if(!me().log)return gate('내 모임','my');
+ if(S.role==='guest'){const L=S.posts.filter(p=>S.st[p.id]);return scr('내 모임',L.length?L.map(p=>`<div style="padding-top:14px"><span class="tag ${S.st[p.id]==='ok'?'ok':S.st[p.id]==='no'?'no':''}">${{own:'내가 연 모임',ok:'참가 확정',wait:'승인 대기',no:'이번에는 함께하지 못해요'}[S.st[p.id]]}</span>${card(p,{no:'open',own:'manage'}[S.st[p.id]]||'status')}</div>`).join(''):`<p class="big">아직 신청한 모임이 없어요</p>${B('tab:find','모임 찾아보기')}`,'',{tab:'my'})}
+ return scr('내 모임',S.posts.filter(p=>p.host===me().name).map(p=>`<div style="padding-top:14px">${p.apps.length?`<span class="tag hit">확인할 신청 ${p.apps.length}건</span>`:'<span class="tag">모집 중</span>'}${card(p,'manage')}</div>`).join(''),'',{tab:'my',r:B('new','모임 열기','chip')})},
+manage({id}){const p=P(id);return scr('모임 관리',`<p class="big">${when(p)}</p><p style="margin:0">${h(p.gu)} ${h(p.place)}</p>${line(p)}<p style="margin:0">${p.slots.map(s=>`${rng(s.gs)} ${cnt(p,s)}/${s.cap}명`).join(' · ')}</p>
+ <p class="sec">확인할 신청 ${p.apps.length}건</p>${p.apps.map((a,i)=>`<button class="row" style="width:100%;padding:10px 0;border-bottom:1px solid var(--line)" data-a="person:${id}:${i}">${tok(a.g)}<span style="flex:1"><b>${h(a.name)}</b><br><span class="muted">${a.plays?`참여 ${a.plays}회 · 노쇼 ${a.no}회`:'첫 참여'}</span></span><span class="tag">보기</span></button>`).join('')||'<p class="muted">새 신청이 오면 알려 드려요.</p>'}
+ <p class="sec">참가자 ${p.mem.length}명</p>${p.mem.map(x=>`<div class="row">${tok(x.g)}<span style="flex:1">${h(x.name)}</span><span class="muted">${x.by==='host'?'주최자':x.by==='확보'?'미리 확보':x.by==='초대'?'초대':'신청'}</span></div>`).join('')}`,B('invite:'+id,'지인 초대','btn alt')+B('room:'+id,'채팅방'))},
+person({id,i}){const p=P(id),a=p.apps[i];if(!a)return V.manage({id});const s=mySlot(p,a.g),l=left(p,s);return scr('신청자',`<div class="row" style="justify-content:flex-start">${tok(a.g)}<span class="big" style="margin:0">${h(a.name)}</span></div><p class="muted" style="margin:4px 0">${a.g} (자가 신고) · ${a.sex}성</p>
+ <div class="stat"><div><b>${a.plays}</b>참여</div><div><b>${a.no}</b>노쇼</div><div><b>${a.tog}</b>나와 함께</div></div>${a.plays?'':'<p style="margin:0"><span class="tag hit">첫 참여</span> 이 서비스에서 처음 신청했어요.</p>'}
+ <p class="sec">한마디</p><p style="margin:0">${h(a.msg||'남긴 말이 없어요.')}</p><div class="slot row"><span><b>${rng(s.gs)}</b> 구간</span><b>${l?`${l}자리 남음`:'마감'}</b></div>${l?'':'<p class="err">이 구간이 모두 찼어요. 자리가 나면 승인할 수 있어요.</p>'}`,B(`no:${id}:${i}`,'거절','btn bad')+B(`ok:${id}:${i}`,'승인','btn',l?'':'disabled'))},
+form(){const f=S.f,n=f.step,T=[];for(let i=6;i<=23;i++)T.push(String(i).padStart(2,'0')+':00');
+ return scr('모임 열기',`<div class="bar" role="img" aria-label="3단계 중 ${n}단계"><i style="width:${n/3*100}%"></i></div>${
+ n===1?`<p class="big">언제, 어디서 치나요?</p><div class="two">${['개인','모임 게스트'].map(x=>chip('ft:'+x,x,f.type===x)).join('')}</div><p class="muted" style="margin:6px 0">${f.type==='개인'?'그날 함께 칠 사람을 모아요.':'정기 모임에 게스트를 초대해요.'}</p><p class="lab">날짜</p>${B('calopen:form',`<span>${dt(f.d).getMonth()+1}월 ${dt(f.d).getDate()}일 (${wd(f.d)})</span><span>달력 ▾</span>`,'field')}
+ <div class="two"><div><label for="fa">시작</label><select id="fa" data-b="a">${opt(T,f.a)}</select></div><div><label for="fb">종료</label><select id="fb" data-b="b">${opt(T,f.b)}</select></div></div>
+ <label for="fg">지역</label><select id="fg" data-b="gu">${opt(GU,f.gu)}</select><label for="fp">체육관과 코트</label><input type="text" id="fp" maxlength="30" data-b="place" value="${h(f.place)}" placeholder="예: 한빛체육관 2번 코트">`:
+ n===2?`<p class="big">어떤 급수가<br>몇 명 필요한가요?</p><p class="muted">급수별로 자리를 나누면 비슷한 실력끼리 재미있게 칠 수 있어요.</p>${f.slots.map((s,i)=>`<div class="slot"><div class="two"><select id="hi${i}" aria-label="높은 급수" data-b="hi" data-i="${i}">${opt(G,s.hi)}</select><select id="lo${i}" aria-label="낮은 급수" data-b="lo" data-i="${i}">${opt(G,s.lo)}</select></div><div class="row" style="margin-top:8px"><span class="step">${B(`sc:${i}:-1`,'−','','aria-label="한 명 줄이기"')}<b>${s.cap}명</b>${B(`sc:${i}:1`,'+','','aria-label="한 명 늘리기"')}</span>${f.slots.length>1?B('sd:'+i,'삭제','chip'):''}</div></div>`).join('')}<br>${f.slots.length<3?B('sa','급수 구간 추가','btn alt'):''}
+ <p class="sec">이미 함께하기로 한 사람</p><p class="muted" style="margin:0">나(${me().g})는 자동으로 포함돼요.</p>${G.map(g=>`<div class="row" style="margin-top:6px"><span class="row">${tok(g)}${g}</span><span class="step">${B(`hv:${g}:-1`,'−','',`aria-label="${g} 줄이기"`)}<b>${f.have[g]}</b>${B(`hv:${g}:1`,'+','',`aria-label="${g} 늘리기"`)}</span></div>`).join('')}`:
+ `<p class="big">마지막으로 확인해요</p><label for="fe">1인 참가비 (원)</label><input type="text" inputmode="numeric" id="fe" maxlength="7" data-b="fee" value="${h(f.fee)}" placeholder="비워 두면 무료"><p class="lab">성별 조건</p><div class="chips wrap">${['무관','여성만','남성만'].map(x=>chip('fs:'+x,x,f.sex===x)).join('')}</div><label for="fn">한마디 (선택)</label><textarea id="fn" maxlength="120" data-b="note" placeholder="준비물, 주차, 분위기를 알려 주세요">${h(f.note)}</textarea><p class="sec">이렇게 보여요</p>${card(mk(f,0),'x')}`}`,B('fnext',n<3?'다음':'모집 시작하기'))},
+invite({id,done}){const p=P(id);return scr(done?'':'지인 초대',`<p class="big">${done?'모집을 시작했어요!<br>지인부터 불러 볼까요?':'아는 사람을 바로 초대하세요'}</p><p class="muted">링크로 들어온 사람은 가입만 하면 승인 없이 참가돼요. 급수별 정원은 똑같이 지켜져요.</p>${card(p,'manage')}<br>${B('copy','초대 링크 복사')}<br><br>${B('share','모집 글 공유','btn alt')}${done?`<p class="muted">조건이 맞는 회원에게도 빈자리 알림을 보냈어요.</p>`:''}`,B('manage:'+id,'모임 관리로','btn alt'))},
+chat(){if(!me().log)return gate('채팅','chat');const L=S.posts.filter(p=>mine(p)?p.mem.some(x=>/신청|초대/.test(x.by)):S.role==='guest'&&S.st[p.id]==='ok');return scr('채팅',L.map(p=>`<button class="card" data-a="room:${p.id}"><span class="when">${when(p)}</span><span>${h(p.gu)} ${h(p.place)}</span><br><span class="muted">${p.chat.length?h(p.chat.at(-1).join(': ')):'첫인사를 남겨 보세요'}</span></button>`).join('')||'<p class="big">아직 채팅방이 없어요</p><p class="muted">참가가 확정되면 함께 칠 사람들과 대화할 수 있어요.</p>','',{tab:'chat'})},
+room({id}){const p=P(id);return scr(`${wd(p.d)} ${p.d} ${h(p.gu)}`,`<p class="muted" style="text-align:center">참가자 ${p.mem.length}명만 볼 수 있어요</p>${p.chat.map(c=>c[0]===me().name?`<div class="msg me">${h(c[1])}</div>`:`<b style="font-size:14px">${h(c[0])}</b><div class="msg">${h(c[1])}</div>`).join('')}`,`<input type="text" id="ch" aria-label="메시지" data-b="chat" maxlength="200" value="${h(S.chat)}" placeholder="메시지 입력"><button class="btn" style="flex:none;width:76px" data-a="say:${id}">전송</button>`)},
+me(){const u=me();if(!u.log)return gate('내 정보','me');return scr('내 정보',`<div class="row" style="justify-content:flex-start">${tok(u.g)}<span class="big" style="margin:0">${h(u.name)}</span></div><p class="muted">${u.g} · ${u.sex}성 · ${h(u.areas.join(', '))}</p><div class="stat"><div><b>${S.role==='host'?18:0}</b>참여</div><div><b>0</b>노쇼</div><div><b>${S.role==='host'?6:0}</b>주최</div></div><p class="muted">알림 설정, 로그인 수단 연결, 차단 목록, 탈퇴는 다음 시안에서 다룹니다.</p>`,'',{tab:'me'})}
+};
+const gsOf=s=>G.slice(G.indexOf(s.hi),G.indexOf(s.lo)+1);
+const mk=(f,id)=>({id,type:f.type,d:f.d,t:f.a+'~'+f.b,gu:f.gu,place:f.place,fee:f.fee?Number(f.fee.replace(/\D/g,'')||0).toLocaleString():'',host:me().name,sex:f.sex,note:f.note,slots:f.slots.map(s=>({gs:gsOf(s),cap:s.cap})),mem:[m(me().name,me().g,'host'),...G.flatMap(g=>Array(f.have[g]).fill(0).map(()=>m('지인',g,'확보')))],apps:[],chat:[]});
+const enter=()=>{const w=S.want;S.want=null;S.nav.guest=[{s:'find'}];if(w==='new'){S.f=form();S.f.gu=me().areas[0];go('form')}else if(w){go('detail',{id:w});const s=mySlot(P(w));if(s&&left(P(w),s)&&sexOk(P(w)))go('apply',{id:w})}};
+const login=w=>{S.want=w;go('login')};
+const drop=id=>{const p=P(id);p.mem=p.mem.filter(x=>!x.guest);p.apps=p.apps.filter(x=>!x.guest);delete S.st[id]};
+const A={
+back(){if(cur().s==='profile'&&me().step>1)return me().step--;if(cur().s==='form'&&S.f.step>1)return S.f.step--;nav().length>1?nav().pop():root(S.role==='host'?'my':'find')},
+tab:k=>root(k),day:d=>S.day=S.day===d?'':d,area(a){const i=S.areas.indexOf(a);i<0?S.areas.push(a):S.areas.splice(i,1)},aropen:()=>S.sheet={k:'area'},arclr(){S.areas=[];S.sheet=null},
+calopen(to){const k=to==='form'?S.f.d:S.day&&S.day!=='wk'?S.day:'12/22',d=dt(k);S.sheet={k:'cal',to,y:d.getFullYear(),mo:d.getMonth()}},calmv(n){const d=new Date(S.sheet.y,S.sheet.mo+ +n,1);S.sheet.y=d.getFullYear();S.sheet.mo=d.getMonth()},calpick(k){S.sheet.to==='form'?S.f.d=k:S.day=k;S.sheet=null},calclr(){S.day='';S.sheet=null},mine:()=>S.mine=!S.mine,clear(){S.day='';S.areas=[];S.mine=false},
+open:id=>go('detail',{id:+id}),status:id=>go('status',{id:+id}),manage:id=>go('manage',{id:+id}),room:id=>go('room',{id:+id}),invite:id=>go('invite',{id:+id}),person:(id,i)=>go('person',{id:+id,i:+i}),
+login:()=>login(null),terms:()=>go('terms'),agree:()=>me().agree=!me().agree,agreed(){me().step=1;go('profile')},
+sex:x=>me().sex=x,g:x=>me().g=x,ar(x){const a=me().areas,i=a.indexOf(x);i>=0?a.splice(i,1):a.length<3?a.push(x):toast('3곳까지 고를 수 있어요')},
+pnext(){const u=me();if(u.step===1&&!u.name.trim())return S.err='닉네임을 입력해 주세요.';if(u.step===1&&u.name.trim()===S.me.host.name)return S.err='이미 쓰는 닉네임이에요.';if(u.step===1&&!u.sex)return S.err='성별을 골라 주세요.';if(u.step===2&&!u.g)return S.err='급수를 골라 주세요.';if(u.step===3&&!u.areas.length)return S.err='동네를 한 곳 이상 골라 주세요.';if(u.step<3)return u.step++;u.name=u.name.trim();u.log=true;S.nav.guest=[{s:'notify'}]},
+nskip(y){enter();toast(+y?'자리가 나면 알려 드릴게요':'가입을 마쳤어요')},
+apply(id){me().log?go('apply',{id:+id}):login(+id)},
+send(id){id=+id;const p=P(id),u=me();p.apps.push({name:u.name,g:u.g,sex:u.sex,plays:0,no:0,tog:0,msg:S.msg,guest:true});S.st[id]='wait';S.msg='';S.nav.guest=[{s:'my'},{s:'status',id}];toast('신청을 보냈어요')},
+cancel:id=>S.sheet={k:'cancel',id:+id},shno:()=>S.sheet=null,shok(){drop(S.sheet.id);S.sheet=null;root('my');toast('취소했어요. 자리가 다시 열렸어요')},
+new(){if(!me().log)return login('new');S.f=form();S.f.gu=me().areas[0];go('form')},
+ft:x=>S.f.type=x,fs:x=>S.f.sex=x,sc(i,n){const s=S.f.slots[i];s.cap=Math.min(20,Math.max(1,s.cap+ +n))},sd:i=>S.f.slots.splice(i,1),sa:()=>S.f.slots.push({hi:'A',lo:'A',cap:1}),hv(g,n){S.f.have[g]=Math.min(20,Math.max(0,S.f.have[g]+ +n))},
+fnext(){const f=S.f;if(f.step===1){if(f.a>=f.b)return S.err='종료 시각은 시작보다 늦어야 해요.';if(!f.place.trim())return S.err='체육관 이름을 입력해 주세요.'}
+ if(f.step===2){if(f.slots.some(s=>!gsOf(s).length))return S.err='왼쪽에 더 높은 급수를 골라 주세요.';const a=f.slots.flatMap(gsOf);if(new Set(a).size<a.length)return S.err='급수 구간이 서로 겹쳐요. 하나씩만 포함해 주세요.'}
+ if(f.step<3)return f.step++;const p=mk(f,Math.max(...S.posts.map(x=>x.id))+1);S.posts.push(p);if(S.role==='guest')S.st[p.id]='own';S.nav[S.role]=[{s:'my'},{s:'invite',id:p.id,done:1}]},
+ok(id,i){const p=P(id),a=p.apps[i],s=mySlot(p,a.g);if(!left(p,s))return;p.apps.splice(i,1);p.mem.push({...m(a.name,a.g,'신청'),guest:a.guest});if(a.guest)S.st[id]='ok';nav().pop();toast(a.name+' 님을 승인했어요')},
+no(id,i){const p=P(id),a=p.apps.splice(i,1)[0];if(a.guest)S.st[id]='no';nav().pop();toast('거절했어요. 상대에게는 정중하게 알려요')},
+say(id){const t=S.chat.trim();if(t){P(id).chat.push([me().name,t]);S.chat=''}},
+copy:()=>toast('초대 링크를 복사했어요 (시안)'),share:()=>toast('공유 창이 열려요 (시안)'),alarm(){me().log?toast('자리가 나면 알려 드릴게요'):login(null)},x(){},
+role:r=>{S.sheet=null;S.role=r;S.err='';S.toast=''},reset(){S=fresh()},
+jump(k){S.sheet=null;if(k==='find'){A.clear();root('find')}else if(k==='empty'){A.clear();S.day='12/24';root('find')}else if(k==='detail'){root('find');go('detail',{id:1})}else if(k==='login'){root('find');login(1)}else if(k==='form'){root('my');S.f=form();go('form')}else if(k==='invite'){root('my');go('invite',{id:1})}else if(k==='manage'){root('my');go('manage',{id:1})}else root(k)},
+evok(){const w=Object.keys(S.st).filter(k=>S.st[k]==='wait');if(!w.length)return toast('먼저 모임에 신청해 주세요');let n=0;w.forEach(id=>{const p=P(id),i=p.apps.findIndex(a=>a.guest),a=p.apps[i];if(!left(p,mySlot(p,a.g)))return;p.apps.splice(i,1);p.mem.push({...m(a.name,a.g,'신청'),guest:true});S.st[id]='ok';n++});toast(n?'신청이 승인됐어요!':'자리가 모두 차서 승인할 수 없어요')},
+evin(){const p=P(cur().id)||P(1),s=[...p.slots].reverse().find(s=>left(p,s));if(!s)return toast('남은 자리가 없어 참가할 수 없어요');p.mem.push(m('초대한 지인',s.gs[0],'초대'));toast(`지인이 초대 링크로 참가했어요 (${s.gs[0]})`)},
+evout(){const p=P(cur().id)||P(1),i=p.mem.findLastIndex(x=>/신청|초대/.test(x.by)&&!x.guest);if(i<0)return toast('취소할 참가자가 없어요');const x=p.mem.splice(i,1)[0];toast(`${x.name} 님이 취소했어요. 빈자리 알림을 보냈어요`)}
+};
+const J={guest:[['find','찾기'],['empty','글이 없을 때'],['detail','모집 글'],['login','로그인'],['my','내 모임'],['chat','채팅']],host:[['my','내 모임'],['form','모임 열기'],['invite','지인 초대'],['manage','신청자 승인'],['chat','채팅']]};
+const $=i=>document.getElementById(i);let last='';
+const draw=()=>{const c=cur(),k=S.role+c.s+(c.id||'')+(c.s==='form'?S.f.step:c.s==='profile'?me().step:''),ph=$('phone'),sy=ph.querySelector('.sheet .wrap')?.scrollTop||0,y=ph.querySelector('.body')?.scrollTop||0,xs=[...ph.querySelectorAll('.chips')].map(e=>e.scrollLeft),act=document.activeElement,fa=act?.dataset?.a,fi=act?.id,inP=ph.contains(act);
+ ph.innerHTML=V[c.s](c)+(S.toast?`<div class="toast" role="status">${h(S.toast)}</div>`:'')+(S.sheet?`<div class="sheet"><div role="dialog" aria-modal="true" tabindex="-1" aria-label="${SH[S.sheet.k](S.sheet)[0]}">${SH[S.sheet.k](S.sheet)[1]}</div></div>`:'');
+ if(k===last){ph.querySelector('.body').scrollTop=S.err||c.s==='room'?1e5:y;ph.querySelectorAll('.chips').forEach((e,i)=>e.scrollLeft=xs[i]||0);if(inP)(fi?$(fi):[...ph.querySelectorAll('[data-a]')].find(e=>e.dataset.a===fa))?.focus({preventScroll:true})}
+ else if(inP)ph.querySelector('h3')?.focus({preventScroll:true});last=k;
+ const sh=ph.querySelector('.sheet [role=dialog]');if(sh){const w=sh.querySelector('.wrap');if(w)w.scrollTop=sy;[...ph.children].forEach(e=>e.inert=!e.contains(sh));if(!sh.contains(document.activeElement))sh.focus({preventScroll:true})}
+ $('role').innerHTML=[['guest','참가자'],['host','주최자']].map(r=>`<button data-a="role:${r[0]}" aria-pressed="${S.role===r[0]}">${r[1]}</button>`).join('');
+ $('panel').innerHTML=`<h2 style="margin-top:0">화면 바로 가기</h2><div class="jump">${J[S.role].map(j=>B('jump:'+j[0],j[1],'')).join('')}</div><h2>상황 만들기</h2><div class="jump">${S.role==='guest'?B('evok','주최자가 승인함','ev'):B('evin','지인이 초대를 수락함','ev')+B('evout','참가자가 취소함','ev')}</div><h2>다시 하기</h2><div class="jump">${B('reset','처음부터','')}</div>`};
+document.addEventListener('click',e=>{if(e.target.classList?.contains('sheet')){S.sheet=null;return draw()}const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const[a,...r]=b.dataset.a.split(':'),x=r;S.err='';A[a]?.(...x);draw()});
+const put=e=>{const k=e.target.dataset.b;if(!k)return;const v=e.target.value;if(k==='msg'||k==='chat')S[k]=v;else if(k==='name')me().name=v;else if(k==='hi'||k==='lo')S.f.slots[e.target.dataset.i][k]=v;else S.f[k]=v};
+document.addEventListener('input',put);
+document.addEventListener('change',e=>{if(e.target.tagName==='SELECT'||e.target.id==='fe'||e.target.id==='fn'){put(e);if(e.target.tagName==='SELECT')draw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sheet){S.sheet=null;return draw()}if(e.key==='Enter'&&e.target.id==='ch'&&!e.isComposing){A.say(cur().id);draw()}});
+const hot=window.claude?.hot,start=d=>{if(d?.posts)S=d;draw()};
+hot?.snapshot?.(()=>S);hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
