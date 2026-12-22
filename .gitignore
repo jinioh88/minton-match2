@@ -12,3 +12,9 @@
 
 # 로그
 *.log
+
+# Claude
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.mcp.json
