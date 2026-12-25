@@ -1,0 +1,26 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+  font: var(--font-body);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}

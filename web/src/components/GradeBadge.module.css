@@ -1,0 +1,35 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--size-grade);
+  height: var(--size-grade);
+  border-radius: var(--radius-full);
+  font: var(--font-button);
+}
+
+.beginner {
+  background: var(--grade-beginner);
+  color: var(--grade-beginner-text);
+}
+
+.d {
+  background: var(--grade-d);
+  color: var(--grade-d-text);
+}
+
+.c {
+  background: var(--grade-c);
+  color: var(--grade-c-text);
+}
+
+.b {
+  background: var(--grade-b);
+  color: var(--grade-b-text);
+}
+
+.a {
+  background: var(--grade-a);
+  color: var(--grade-a-text);
+}
