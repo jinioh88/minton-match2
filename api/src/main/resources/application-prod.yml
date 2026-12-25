@@ -1,0 +1,17 @@
+# 운영. 접속 정보와 비밀 값은 환경 변수로 받는다. 파일에 적지 않는다.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      # 첫 배포 때 정한다. create와 create-drop은 데이터를 지우므로 쓰지 않는다.
+      ddl-auto: validate
+
+# 명세와 Swagger UI는 운영에서 닫는다. 앱과 웹은 shared/api-spec의 명세를 본다.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

@@ -1,0 +1,67 @@
+package com.minton.match.common.web;
+
+import com.minton.match.common.error.BusinessException;
+import com.minton.match.common.error.CommonErrorCode;
+import com.minton.match.common.error.ErrorCode;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+/** 모든 오류를 {@link ApiErrorResponse} 형식으로 바꾼다. */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ApiErrorResponse> handleBusiness(BusinessException e) {
+        log.info("규칙 위반: {}", e.getMessage());
+        return toResponse(e.errorCode());
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiErrorResponse> handleValidation(MethodArgumentNotValidException e) {
+        List<ApiErrorResponse.FieldError> fields = e.getBindingResult().getFieldErrors().stream()
+                .map(error -> new ApiErrorResponse.FieldError(error.getField(), error.getDefaultMessage()))
+                .toList();
+        ErrorCode errorCode = CommonErrorCode.INVALID_REQUEST;
+        return ResponseEntity.status(errorCode.status())
+                .body(new ApiErrorResponse(errorCode.code(), errorCode.message(), fields));
+    }
+
+    /** 본문이 JSON이 아니거나 타입이 맞지 않을 때. 자세한 내용은 로그에만 남긴다. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException e) {
+        log.info("본문을 읽지 못함: {}", e.getMessage());
+        return toResponse(CommonErrorCode.INVALID_REQUEST);
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class})
+    public ResponseEntity<ApiErrorResponse> handleNotFound(Exception e) {
+        return toResponse(CommonErrorCode.NOT_FOUND);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> handleMethodNotAllowed(HttpRequestMethodNotSupportedException e) {
+        return toResponse(CommonErrorCode.METHOD_NOT_ALLOWED);
+    }
+
+    /** 예상하지 못한 오류. 자세한 내용은 응답에 넣지 않고 로그에만 남긴다. */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception e) {
+        log.error("처리하지 못한 오류", e);
+        return toResponse(CommonErrorCode.INTERNAL_ERROR);
+    }
+
+    private ResponseEntity<ApiErrorResponse> toResponse(ErrorCode errorCode) {
+        return ResponseEntity.status(errorCode.status())
+                .body(new ApiErrorResponse(errorCode.code(), errorCode.message()));
+    }
+}

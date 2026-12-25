@@ -1,0 +1,21 @@
+# 로컬 개발. 데이터베이스 접속 정보는 Docker Compose 지원이 compose.yaml에서 읽어 넣는다.
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  docker:
+    compose:
+      lifecycle-management: start_only
+
+logging:
+  level:
+    org.hibernate.SQL: debug
+
+auth:
+  token:
+    # 로컬 전용 값이라 비밀 값이 아니다. 운영은 환경 변수(AUTH_TOKEN_SECRET)로 받는다.
+    secret: local-only-development-signing-key-32bytes

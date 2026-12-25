@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: match-api
+  jpa:
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  jackson:
+    time-zone: UTC
+
+# 상태 확인만 외부에 연다. 자세한 내용은 숨긴다.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      show-components: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+auth:
+  token:
+    secret: ${AUTH_TOKEN_SECRET}
+    access-token-ttl: 30m
+    refresh-token-ttl: 30d
+    signup-token-ttl: 10m
+
+social:
+  kakao:
+    # 카카오 개발자 앱 번호. 등록 전에는 비어 있고, 이때 카카오 로그인은 동작하지 않는다.
+    app-id: ${KAKAO_APP_ID:}
+    base-url: https://kapi.kakao.com

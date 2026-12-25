@@ -1,0 +1,248 @@
+package com.minton.match.auth;
+
+import static com.minton.match.support.Api.ALL_TERMS;
+import static com.minton.match.support.Api.bearer;
+
+import com.minton.match.support.Api;
+import com.minton.match.support.IntegrationTest;
+import com.minton.match.support.StubSocialVerifier;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+/** 카카오 가입과 로그인 (S01). */
+@IntegrationTest
+class AuthFlowTest {
+
+    @Autowired
+    private RestTestClient client;
+
+    @Test
+    @DisplayName("처음 보는 카카오 계정이면 가입이 필요하다고 알린다")
+    void firstLoginNeedsSignup() {
+        Api.Json response = Api.socialLogin(client, StubSocialVerifier.tokenFor("kakao-1001"));
+
+        org.assertj.core.api.Assertions.assertThat(response.string("result")).isEqualTo("SIGNUP_REQUIRED");
+        org.assertj.core.api.Assertions.assertThat(response.string("signupToken")).isNotBlank();
+        org.assertj.core.api.Assertions.assertThat(response.body()).doesNotContainKey("tokens");
+    }
+
+    @Test
+    @DisplayName("약관에 동의하면 회원이 만들어지고 프로필 입력이 남는다")
+    void signupLeavesProfileRequired() {
+        Api.Json signedUp = Api.signUp(client, "kakao-1002");
+
+        org.assertj.core.api.Assertions.assertThat(signedUp.nested("member").string("status"))
+                .isEqualTo("PROFILE_REQUIRED");
+        org.assertj.core.api.Assertions.assertThat(signedUp.nested("member").string("nickname"))
+                .isNull();
+        org.assertj.core.api.Assertions.assertThat(signedUp.accessToken()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("같은 카카오 계정으로 다시 로그인하면 같은 회원이다")
+    void sameAccountSameMember() {
+        Long first = Api.signUp(client, "kakao-1003").memberId();
+
+        Api.Json again = Api.socialLogin(client, StubSocialVerifier.tokenFor("kakao-1003"));
+
+        org.assertj.core.api.Assertions.assertThat(again.string("result")).isEqualTo("LOGIN");
+        org.assertj.core.api.Assertions.assertThat(again.memberId()).isEqualTo(first);
+    }
+
+    @Test
+    @DisplayName("제공사 토큰을 확인하지 못하면 로그인할 수 없다")
+    void invalidSocialToken() {
+        client.post()
+                .uri("/api/v1/auth/social-login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("provider", "KAKAO", "providerAccessToken", "남의-토큰"))
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("INVALID_SOCIAL_TOKEN");
+    }
+
+    @Test
+    @DisplayName("아직 붙이지 않은 제공사로는 로그인할 수 없다")
+    void providerNotSupported() {
+        client.post()
+                .uri("/api/v1/auth/social-login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("provider", "NAVER", "providerAccessToken", "아무거나"))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("PROVIDER_NOT_SUPPORTED");
+    }
+
+    @Test
+    @DisplayName("만 14세 이상을 확인하지 않으면 가입할 수 없다")
+    void ageMustBeConfirmed() {
+        String signupToken = Api.socialLogin(client, StubSocialVerifier.tokenFor("kakao-1004"))
+                .string("signupToken");
+
+        client.post()
+                .uri("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("signupToken", signupToken, "ageConfirmed", false, "agreedTerms", ALL_TERMS))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("AGE_NOT_CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("필수 약관이 빠지면 가입할 수 없다")
+    void allRequiredTermsNeeded() {
+        String signupToken = Api.socialLogin(client, StubSocialVerifier.tokenFor("kakao-1005"))
+                .string("signupToken");
+
+        client.post()
+                .uri("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "signupToken",
+                        signupToken,
+                        "ageConfirmed",
+                        true,
+                        "agreedTerms",
+                        List.of(Map.of("type", "TERMS_OF_SERVICE", "version", "2026-12-01"))))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("TERMS_NOT_AGREED");
+    }
+
+    @Test
+    @DisplayName("가입 토큰이 올바르지 않으면 가입할 수 없다")
+    void signupTokenMustBeValid() {
+        client.post()
+                .uri("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("signupToken", "만들어낸-토큰", "ageConfirmed", true, "agreedTerms", ALL_TERMS))
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("SIGNUP_TOKEN_INVALID");
+    }
+
+    @Test
+    @DisplayName("접근 토큰을 가입 토큰처럼 쓸 수 없다")
+    void accessTokenIsNotSignupToken() {
+        String accessToken = Api.signUp(client, "kakao-1006").accessToken();
+
+        client.post()
+                .uri("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("signupToken", accessToken, "ageConfirmed", true, "agreedTerms", ALL_TERMS))
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("SIGNUP_TOKEN_INVALID");
+    }
+
+    @Test
+    @DisplayName("갱신 토큰으로 새 토큰을 받고, 쓴 갱신 토큰은 다시 쓸 수 없다")
+    void refreshTokenIsSingleUse() {
+        String refreshToken = Api.signUp(client, "kakao-1007").refreshToken();
+
+        client.post()
+                .uri("/api/v1/auth/token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("refreshToken", refreshToken))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.accessToken")
+                .exists()
+                .jsonPath("$.refreshToken")
+                .value(newToken -> org.assertj.core.api.Assertions.assertThat(newToken)
+                        .isNotEqualTo(refreshToken));
+
+        client.post()
+                .uri("/api/v1/auth/token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("refreshToken", refreshToken))
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("REFRESH_TOKEN_INVALID");
+    }
+
+    @Test
+    @DisplayName("로그아웃하면 갱신 토큰을 더 쓸 수 없다")
+    void logoutRevokesRefreshToken() {
+        Api.Json signedUp = Api.signUp(client, "kakao-1008");
+
+        client.post()
+                .uri("/api/v1/auth/logout")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .exchange()
+                .expectStatus()
+                .isNoContent();
+
+        client.post()
+                .uri("/api/v1/auth/token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("refreshToken", signedUp.refreshToken()))
+                .exchange()
+                .expectStatus()
+                .isUnauthorized();
+    }
+
+    @Test
+    @DisplayName("토큰 없이 내 프로필을 볼 수 없다")
+    void meNeedsToken() {
+        client.get()
+                .uri("/api/v1/members/me")
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("UNAUTHORIZED");
+    }
+
+    @Test
+    @DisplayName("프로필을 입력하기 전에는 조회와 프로필 입력 말고는 할 수 없다")
+    void profileRequiredMemberIsLimited() {
+        Api.Json signedUp = Api.signUp(client, "kakao-1009");
+
+        client.get()
+                .uri("/api/v1/meetups")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .exchange()
+                .expectStatus()
+                .isForbidden()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("PROFILE_REQUIRED");
+
+        client.get()
+                .uri("/api/v1/members/me")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .exchange()
+                .expectStatus()
+                .isOk();
+    }
+}

@@ -1,0 +1,72 @@
+package com.minton.match.common.config;
+
+import com.minton.match.auth.error.AuthErrorCode;
+import com.minton.match.common.web.SecurityErrorWriter;
+import org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * 비회원이 볼 수 있는 주소와 토큰이 필요한 주소를 나눈다.
+ *
+ * <p>프로필을 입력하지 않은 회원({@code ROLE_SIGNUP})은 조회와 프로필 입력, 로그아웃만 할 수 있다(T15).
+ */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    /** 가입을 마치지 않아도 쓸 수 있는 주소. */
+    private static final String[] SIGNUP_ALLOWED = {
+        "/api/v1/members/me", "/api/v1/members/me/profile", "/api/v1/members/nickname-availability",
+        "/api/v1/auth/logout"
+    };
+
+    /** 비회원도 볼 수 있는 주소. */
+    private static final String[] PUBLIC = {
+        "/api/v1/auth/social-login",
+        "/api/v1/auth/signup",
+        "/api/v1/auth/token",
+        "/api/v1/skill-levels",
+        "/api/v1/areas",
+        "/v3/api-docs/**",
+        "/swagger-ui/**",
+        "/swagger-ui.html"
+    };
+
+    @Bean
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            MemberJwtAuthenticationConverter jwtAuthenticationConverter,
+            SecurityErrorWriter errorWriter,
+            WebEndpointProperties webEndpointProperties)
+            throws Exception {
+        String actuator = webEndpointProperties.getBasePath() + "/**";
+
+        http.csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(actuator)
+                        .permitAll()
+                        .requestMatchers(PUBLIC)
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/members/me/profile")
+                        .hasAnyRole("SIGNUP", "MEMBER")
+                        .requestMatchers(SIGNUP_ALLOWED)
+                        .hasAnyRole("SIGNUP", "MEMBER")
+                        .anyRequest()
+                        .hasRole("MEMBER"))
+                .oauth2ResourceServer(oauth2 ->
+                        oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint((request, response, exception) ->
+                                errorWriter.write(response, AuthErrorCode.UNAUTHORIZED))
+                        .accessDeniedHandler((request, response, exception) ->
+                                errorWriter.write(response, AuthErrorCode.PROFILE_REQUIRED)));
+        return http.build();
+    }
+}
