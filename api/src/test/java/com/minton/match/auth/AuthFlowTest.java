@@ -21,6 +21,12 @@ class AuthFlowTest {
     @Autowired
     private RestTestClient client;
 
+    @Autowired
+    private org.springframework.transaction.support.TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbcClient;
+
     @Test
     @DisplayName("처음 보는 카카오 계정이면 가입이 필요하다고 알린다")
     void firstLoginNeedsSignup() {
@@ -289,6 +295,60 @@ class AuthFlowTest {
         org.assertj.core.api.Assertions.assertThat(statuses)
                 .describedAs("성공한 하나 말고는 모두 401이어야 한다. 교착 상태로 500이 나오면 안 된다")
                 .allSatisfy(status -> org.assertj.core.api.Assertions.assertThat(status).isIn(200, 401));
+    }
+
+    @Test
+    @DisplayName("행이 잠겨 있으면 기다리지 않고 곧바로 다시 보내 달라고 답한다")
+    void lockedRowFailsFast() throws Exception {
+        Api.Json signedUp = Api.signUp(client, "kakao-1015");
+        Long memberId = signedUp.memberId();
+        java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+
+        // 다른 트랜잭션이 갱신 토큰 행을 잡고 놓지 않는 상황을 만든다.
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        pool.submit(() -> transactionTemplate.execute(status -> {
+            jdbcClient
+                    .sql("select id from refresh_token where member_id = :id for update")
+                    .param("id", memberId)
+                    .query()
+                    .listOfRows();
+            locked.countDown();
+            try {
+                release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return null;
+        }));
+
+        org.assertj.core.api.Assertions.assertThat(
+                        locked.await(15, java.util.concurrent.TimeUnit.SECONDS))
+                .describedAs("다른 트랜잭션이 행을 잡을 때까지 기다린다")
+                .isTrue();
+
+        long startedAt = System.nanoTime();
+        try {
+            client.post()
+                    .uri("/api/v1/auth/token")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("refreshToken", signedUp.refreshToken()))
+                    .exchange()
+                    .expectStatus()
+                    .isEqualTo(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE)
+                    .expectBody()
+                    .jsonPath("$.code")
+                    .isEqualTo("SERVICE_BUSY");
+        } finally {
+            release.countDown();
+            pool.shutdown();
+        }
+        java.time.Duration elapsed = java.time.Duration.ofNanos(System.nanoTime() - startedAt);
+
+        // MySQL의 기본 잠금 대기는 50초다. 기다렸다면 다시 하는 횟수만큼 곱해져 2분이 넘는다.
+        org.assertj.core.api.Assertions.assertThat(elapsed)
+                .describedAs("기다리지 않고 바로 실패해야 한다")
+                .isLessThan(java.time.Duration.ofSeconds(5));
     }
 
     @Test

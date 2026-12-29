@@ -23,10 +23,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class ConcurrencyRetry {
 
-    static final int MAX_ATTEMPTS = 3;
+    static final int MAX_ATTEMPTS = 5;
 
-    /** 바로 다시 하면 또 부딪히므로 조금 기다린다. 횟수에 비례해 늘린다. */
-    static final long BACKOFF_MILLIS = 20;
+    /**
+     * 다시 하기 전에 기다리는 시간. 횟수에 비례해 늘린다.
+     *
+     * <p>잠금을 기다리지 않고 바로 실패하도록 해 두었으므로(`FOR UPDATE NOWAIT`), 여기서 기다리는 시간이 곧 "상대가 끝낼 때까지 주는
+     * 시간"이다. 너무 짧으면 상대가 커밋하기도 전에 포기해 멀쩡한 요청에 503을 내보낸다. 여덟 건이 한꺼번에 들어와도 버티도록 잡았다.
+     *
+     * <p>다 써도 50 + 100 + 150 + 200 = 450밀리초다. MySQL의 기본 잠금 대기 50초와 비교하면 훨씬 짧다.
+     */
+    static final long BACKOFF_MILLIS = 50;
 
     private static final Logger log = LoggerFactory.getLogger(ConcurrencyRetry.class);
 
@@ -40,9 +47,14 @@ public class ConcurrencyRetry {
                     throw new BusinessException(CommonErrorCode.SERVICE_BUSY, what + ": 잠금 경합");
                 }
                 log.info("{}: 잠금 경합으로 다시 한다 ({}/{})", what, attempt, MAX_ATTEMPTS);
-                sleep(BACKOFF_MILLIS * attempt);
+                sleep(backoffMillis(attempt));
             }
         }
+    }
+
+    /** 여럿이 한꺼번에 밀려났을 때 같은 순간에 다시 몰리지 않도록 조금씩 흩뜨린다. */
+    private long backoffMillis(int attempt) {
+        return BACKOFF_MILLIS * attempt + java.util.concurrent.ThreadLocalRandom.current().nextLong(BACKOFF_MILLIS);
     }
 
     private void sleep(long millis) {
