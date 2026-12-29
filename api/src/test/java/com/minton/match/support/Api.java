@@ -9,10 +9,13 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 /** 테스트에서 가입과 로그인을 짧게 쓰기 위한 도우미. */
 public final class Api {
 
-    /** 필수 약관 두 가지에 모두 동의한 값. */
-    public static final List<Map<String, String>> ALL_TERMS = List.of(
-            Map.of("type", "TERMS_OF_SERVICE", "version", "2026-12-01"),
-            Map.of("type", "PRIVACY_POLICY", "version", "2026-12-01"));
+    /**
+     * 필수 약관에 동의한 값.
+     *
+     * <p>가입에 필요한 것은 이용약관 하나다. 개인정보 처리방침은 동의받지 않고 안내만 한다(L3). 판은 문서의 시행일을 적는다.
+     */
+    public static final List<Map<String, String>> ALL_TERMS =
+            List.of(Map.of("type", "TERMS_OF_SERVICE", "version", "2026-12-01"));
 
     private Api() {}
 

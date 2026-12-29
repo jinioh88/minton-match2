@@ -103,9 +103,27 @@ class AuthFlowTest {
     }
 
     @Test
-    @DisplayName("필수 약관이 빠지면 가입할 수 없다")
-    void allRequiredTermsNeeded() {
+    @DisplayName("이용약관에 동의하지 않으면 가입할 수 없다")
+    void requiredTermsNeeded() {
         String signupToken = Api.socialLogin(client, StubSocialVerifier.tokenFor("kakao-1005"))
+                .string("signupToken");
+
+        client.post()
+                .uri("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("signupToken", signupToken, "ageConfirmed", true, "agreedTerms", List.of()))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("TERMS_NOT_AGREED");
+    }
+
+    @Test
+    @DisplayName("개인정보 처리방침은 동의받지 않으므로 보내면 거절한다")
+    void privacyPolicyIsNotAConsentItem() {
+        String signupToken = Api.socialLogin(client, StubSocialVerifier.tokenFor("kakao-1010"))
                 .string("signupToken");
 
         client.post()
@@ -117,13 +135,13 @@ class AuthFlowTest {
                         "ageConfirmed",
                         true,
                         "agreedTerms",
-                        List.of(Map.of("type", "TERMS_OF_SERVICE", "version", "2026-12-01"))))
+                        List.of(Map.of("type", "PRIVACY_POLICY", "version", "2026-12-01"))))
                 .exchange()
                 .expectStatus()
                 .isBadRequest()
                 .expectBody()
                 .jsonPath("$.code")
-                .isEqualTo("TERMS_NOT_AGREED");
+                .isEqualTo("INVALID_REQUEST");
     }
 
     @Test
