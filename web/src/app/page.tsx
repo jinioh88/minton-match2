@@ -5,6 +5,7 @@ import styles from "./page.module.css";
 
 const COLORS = [
   "brand",
+  "brand-strong",
   "brand-deep",
   "brand-subtle",
   "highlight",
@@ -12,6 +13,7 @@ const COLORS = [
   "text",
   "text-secondary",
   "text-on-brand",
+  "text-on-dark",
   "background",
   "surface",
   "divider",
