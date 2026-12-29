@@ -37,7 +37,7 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(get("/test/business"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
-                .andExpect(jsonPath("$.message").value("요청 값이 올바르지 않습니다."))
+                .andExpect(jsonPath("$.message").value("입력한 내용을 다시 확인해 주세요"))
                 .andExpect(jsonPath("$.fields").doesNotExist());
     }
 
@@ -56,7 +56,7 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(get("/test/boom"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-                .andExpect(jsonPath("$.message").value("잠시 후 다시 시도해 주세요."));
+                .andExpect(jsonPath("$.message").value("잠시 후 다시 시도해 주세요"));
     }
 
     @RestController

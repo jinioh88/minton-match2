@@ -48,10 +48,15 @@ public final class Api {
                 .getResponseBody());
     }
 
-    /** 가입과 프로필 입력까지 마친 회원을 만든다. */
+    /**
+     * 가입과 프로필 입력까지 마친 회원을 만든다.
+     *
+     * <p>돌려주는 {@code accessToken}은 프로필을 마친 뒤 새로 받은 것이다. 가입 직후 토큰에는 아직 {@code PROFILE_REQUIRED}가
+     * 들어 있어 그대로 쓰면 안 된다.
+     */
     public static Json signUpActive(RestTestClient client, String providerUserId, String nickname) {
         Json signedUp = signUp(client, providerUserId);
-        client.post()
+        Json completed = Json.of(client.post()
                 .uri("/api/v1/members/me/profile")
                 .headers(headers -> bearer(headers, signedUp.accessToken()))
                 .contentType(MediaType.APPLICATION_JSON)
@@ -62,8 +67,11 @@ public final class Api {
                         "areaCodes", List.of("11680")))
                 .exchange()
                 .expectStatus()
-                .isOk();
-        return signedUp;
+                .isOk()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody());
+        return signedUp.withAccessToken(completed.string("accessToken"));
     }
 
     public static void bearer(HttpHeaders headers, String accessToken) {
@@ -98,6 +106,15 @@ public final class Api {
 
         public Long memberId() {
             return Long.valueOf(nested("member").string("memberId"));
+        }
+
+        /** 접근 토큰만 바꾼 새 묶음. 프로필을 마친 뒤 받은 토큰으로 갈아끼울 때 쓴다. */
+        public Json withAccessToken(String accessToken) {
+            Map<String, Object> copy = new java.util.HashMap<>(body);
+            Map<String, Object> tokens = new java.util.HashMap<>(nested("tokens").body());
+            tokens.put("accessToken", accessToken);
+            copy.put("tokens", tokens);
+            return new Json(copy);
         }
     }
 }

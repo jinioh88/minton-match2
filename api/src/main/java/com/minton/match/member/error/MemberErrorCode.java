@@ -6,10 +6,10 @@ import org.springframework.http.HttpStatus;
 /** 회원과 프로필에서 쓰는 오류 코드. */
 public enum MemberErrorCode implements ErrorCode {
 
-    NICKNAME_DUPLICATED("이미 쓰고 있는 닉네임입니다.", HttpStatus.CONFLICT),
-    PROFILE_ALREADY_COMPLETED("이미 프로필을 입력했습니다.", HttpStatus.CONFLICT),
-    MEMBER_NOT_FOUND("회원을 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
-    AREA_NOT_FOUND("고를 수 없는 동네입니다.", HttpStatus.BAD_REQUEST);
+    NICKNAME_DUPLICATED("이미 쓰는 닉네임이에요", HttpStatus.CONFLICT),
+    PROFILE_ALREADY_COMPLETED("이미 프로필을 입력했어요", HttpStatus.CONFLICT),
+    MEMBER_NOT_FOUND("회원을 찾을 수 없어요", HttpStatus.NOT_FOUND),
+    AREA_NOT_FOUND("고를 수 없는 동네예요", HttpStatus.BAD_REQUEST);
 
     private final String message;
     private final HttpStatus status;

@@ -26,14 +26,14 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  */
 public class ProfileUpdateRequest {
 
-    @Size(min = 2, max = 12)
+    @Size(min = 2, max = 12, message = "닉네임은 2~12자로 적어 주세요")
     private String nickname;
 
     private Gender gender;
 
     private SkillLevel skillLevel;
 
-    @Size(min = 1, max = 3)
+    @Size(min = 1, max = 3, message = "동네는 1곳에서 3곳까지 고를 수 있어요")
     private List<String> areaCodes;
 
     @Valid
@@ -97,7 +97,9 @@ public class ProfileUpdateRequest {
 
     /** 구력과 레슨 기간(개월). {@code null}을 보내면 지운다. */
     @JsonDeserialize(using = NullableMonths.Deserializer.class)
-    public record NullableMonths(@Min(0) @Max(720) Integer value) {
+    public record NullableMonths(
+            @Min(value = 0, message = "기간을 다시 확인해 주세요") @Max(value = 720, message = "기간을 다시 확인해 주세요")
+                    Integer value) {
 
         /** JSON에 {@code null}이 들어와도 상자는 만든다. 그래야 "보내지 않음"과 구분된다. */
         static class Deserializer extends ValueDeserializer<NullableMonths> {
@@ -116,7 +118,7 @@ public class ProfileUpdateRequest {
 
     /** 소개. {@code null}을 보내면 지운다. */
     @JsonDeserialize(using = NullableIntroduction.Deserializer.class)
-    public record NullableIntroduction(@Size(max = 300) String value) {
+    public record NullableIntroduction(@Size(max = 300, message = "소개는 300자까지 쓸 수 있어요") String value) {
 
         static class Deserializer extends ValueDeserializer<NullableIntroduction> {
 

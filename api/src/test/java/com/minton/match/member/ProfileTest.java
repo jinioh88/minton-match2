@@ -41,26 +41,30 @@ class ProfileTest {
                 .expectStatus()
                 .isOk()
                 .expectBody()
-                .jsonPath("$.status")
+                .jsonPath("$.profile.status")
                 .isEqualTo("ACTIVE")
-                .jsonPath("$.nickname")
+                .jsonPath("$.profile.nickname")
                 .isEqualTo("셔틀콕")
-                .jsonPath("$.skillLevelSelfReported")
+                .jsonPath("$.profile.skillLevelSelfReported")
                 .isEqualTo(true)
-                .jsonPath("$.skillLevelUpdatedAt")
+                .jsonPath("$.profile.skillLevelUpdatedAt")
                 .doesNotExist()
-                .jsonPath("$.areas.length()")
+                .jsonPath("$.profile.areas.length()")
                 .isEqualTo(3)
-                .jsonPath("$.areas[0].name")
+                .jsonPath("$.profile.areas[0].name")
                 .isEqualTo("서초구")
-                .jsonPath("$.careerMonths")
+                .jsonPath("$.profile.careerMonths")
                 .isEqualTo(18)
-                .jsonPath("$.introduction")
+                .jsonPath("$.profile.introduction")
                 .isEqualTo("주말에 칩니다")
-                .jsonPath("$.lessonMonths")
+                .jsonPath("$.profile.lessonMonths")
                 .doesNotExist()
-                .jsonPath("$.linkedProviders[0]")
-                .isEqualTo("KAKAO");
+                .jsonPath("$.profile.linkedProviders[0]")
+                .isEqualTo("KAKAO")
+                .jsonPath("$.accessToken")
+                .exists()
+                .jsonPath("$.accessTokenExpiresIn")
+                .isEqualTo(1800);
     }
 
     @Test
@@ -286,6 +290,36 @@ class ProfileTest {
                 .expectBody()
                 .jsonPath("$.joinedAt")
                 .isEqualTo("2026-12-23T00:00:00Z");
+    }
+
+    @Test
+    @DisplayName("프로필을 마치면 ACTIVE 권한이 담긴 새 접근 토큰을 함께 준다")
+    void profileCompletionReturnsNewAccessToken() {
+        String oldToken = Api.signUp(client, "kakao-2014").accessToken();
+
+        String newToken = client.post()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, oldToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(profile("새토큰", List.of("11680")))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody()
+                .get("accessToken")
+                .toString();
+
+        assertThat(newToken).isNotEqualTo(oldToken);
+
+        // 새 토큰은 ACTIVE 권한이라 403이 아니라 404(없는 주소)가 나온다
+        client.get()
+                .uri("/api/v1/meetups")
+                .headers(headers -> bearer(headers, newToken))
+                .exchange()
+                .expectStatus()
+                .isNotFound();
     }
 
     private Map<String, Object> profile(String nickname, List<String> areaCodes) {

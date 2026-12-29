@@ -19,6 +19,8 @@ info:
     - 이메일은 받지 않는다. 제공사의 회원 번호로만 사용자를 구분한다.
     - 프로필을 입력하지 않은 회원(`PROFILE_REQUIRED`)이 다른 API를 부르면 `403`과 `PROFILE_REQUIRED`가 나간다.
     - 손으로 쓴 이 명세와 구현이 어긋나지 않는지 백엔드 테스트(`OpenApiSpecMatchTest`)가 주소와 메서드를 대조한다.
+    - 오류의 `message`와 `fields[].message`는 화면에 그대로 보여줄 수 있다.
+      [디자인 시스템](../../docs/design/02-design-system.md)의 문구 기준(`~해요`체, 마침표 없음)을 따른다.
 
 servers:
   - url: http://localhost:8080
@@ -216,6 +218,13 @@ paths:
         닉네임, 성별, 급수, 선호 동네를 모두 받아야 가입이 끝난다(S02).
         성공하면 회원 상태가 `ACTIVE`가 되고, 선호 동네와 급수가 빈자리 알림의 기본 조건이 된다(A6).
 
+        **응답의 `accessToken`으로 가지고 있던 접근 토큰을 바꿔야 한다.**
+        접근 토큰에는 회원 상태가 들어 있어서, 가입 전에 받은 토큰은 프로필을 끝낸 뒤에도 `PROFILE_REQUIRED`로 남는다.
+        그대로 쓰면 `ACTIVE` 회원용 API에서 `403`이 난다.
+
+        갱신 토큰은 다시 주지 않는다. 갱신 토큰에는 상태가 들어 있지 않고 재발급할 때 그 시점의 상태를 다시 읽기 때문에,
+        가지고 있던 것을 그대로 쓰면 된다.
+
         이미 `ACTIVE`인 회원이 부르면 `409`다. 수정은 `PATCH`를 쓴다.
       requestBody:
         required: true
@@ -225,11 +234,11 @@ paths:
               $ref: '#/components/schemas/ProfileCreateRequest'
       responses:
         '200':
-          description: 가입이 끝났다
+          description: 가입이 끝났다. 새 접근 토큰이 함께 온다
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MyProfile'
+                $ref: '#/components/schemas/SignupCompleted'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -591,6 +600,21 @@ components:
           type: [string, 'null']
           maxLength: 300
 
+    SignupCompleted:
+      type: object
+      description: 프로필을 입력해 가입을 끝냈을 때의 응답
+      required: [profile, accessToken, accessTokenExpiresIn]
+      properties:
+        profile:
+          $ref: '#/components/schemas/MyProfile'
+        accessToken:
+          type: string
+          description: 새 접근 토큰. 가지고 있던 접근 토큰을 이것으로 바꾼다
+        accessTokenExpiresIn:
+          type: integer
+          description: 남은 시간(초)
+          examples: [1800]
+
     MyProfile:
       type: object
       required:
@@ -718,10 +742,10 @@ components:
             $ref: '#/components/schemas/ApiErrorResponse'
           example:
             code: INVALID_REQUEST
-            message: 요청 값이 올바르지 않습니다.
+            message: 입력한 내용을 다시 확인해 주세요
             fields:
               - field: areaCodes
-                message: 1개에서 3개까지 고를 수 있습니다
+                message: 동네는 3곳까지 고를 수 있어요
     Unauthorized:
       description: 토큰이 없거나 만료됐다 (`UNAUTHORIZED`)
       content:
