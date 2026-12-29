@@ -10,6 +10,7 @@ import com.minton.match.auth.web.dto.SignupRequest;
 import com.minton.match.auth.web.dto.SocialLoginRequest;
 import com.minton.match.auth.web.dto.SocialLoginResponse;
 import com.minton.match.auth.web.dto.TokensResponse;
+import com.minton.match.common.support.ConcurrencyRetry;
 import com.minton.match.common.web.CurrentMember;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,9 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final ConcurrencyRetry concurrencyRetry;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, ConcurrencyRetry concurrencyRetry) {
         this.authService = authService;
+        this.concurrencyRetry = concurrencyRetry;
     }
 
     @Operation(summary = "소셜 로그인")
@@ -53,10 +56,14 @@ public class AuthController {
         return LoginResponse.from(result);
     }
 
-    @Operation(summary = "토큰 재발급")
+    @Operation(
+            summary = "토큰 재발급",
+            description = "같은 토큰으로 요청이 몰려 잠금 경합이 나면 서버가 몇 번 다시 해 본다. 그래도 안 되면 503이다.")
     @PostMapping("/token")
     public TokensResponse refresh(@Valid @RequestBody RefreshRequest request) {
-        return TokensResponse.from(authService.refresh(request.refreshToken()));
+        // 여기서 다시 해야 트랜잭션이 새로 시작한다. AuthService.refresh 안에서 다시 하면 소용이 없다.
+        return TokensResponse.from(
+                concurrencyRetry.call("토큰 재발급", () -> authService.refresh(request.refreshToken())));
     }
 
     @Operation(summary = "로그아웃", description = "이 계정의 갱신 토큰을 모두 버린다. 다른 기기에서도 로그아웃된다.")

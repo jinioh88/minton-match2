@@ -9,7 +9,9 @@ public enum CommonErrorCode implements ErrorCode {
     NOT_FOUND("찾을 수 없는 정보예요", HttpStatus.NOT_FOUND),
     METHOD_NOT_ALLOWED("지원하지 않는 요청이에요", HttpStatus.METHOD_NOT_ALLOWED),
     UNSUPPORTED_MEDIA_TYPE("보낸 형식을 읽을 수 없어요", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
-    INTERNAL_ERROR("잠시 후 다시 시도해 주세요", HttpStatus.INTERNAL_SERVER_ERROR);
+    INTERNAL_ERROR("잠시 후 다시 시도해 주세요", HttpStatus.INTERNAL_SERVER_ERROR),
+    /** 잠깐 몰려서 처리하지 못했다. 다시 보내면 된다. */
+    SERVICE_BUSY("잠시 후 다시 시도해 주세요", HttpStatus.SERVICE_UNAVAILABLE);
 
     private final String message;
     private final HttpStatus status;
