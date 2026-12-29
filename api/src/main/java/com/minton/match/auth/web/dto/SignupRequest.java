@@ -4,6 +4,7 @@ import com.minton.match.auth.domain.TermsType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
@@ -22,5 +23,5 @@ public record SignupRequest(
      */
     public record TermsAgreementRequest(
             @NotNull(message = "약관 종류가 없어요") TermsType type,
-            @NotBlank(message = "약관 판이 없어요") String version) {}
+            @NotBlank(message = "약관 판이 없어요") @Size(max = 20, message = "약관 판이 올바르지 않아요") String version) {}
 }

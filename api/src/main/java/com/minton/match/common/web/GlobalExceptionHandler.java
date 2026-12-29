@@ -7,8 +7,11 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -43,6 +46,35 @@ public class GlobalExceptionHandler {
         return toResponse(CommonErrorCode.INVALID_REQUEST);
     }
 
+    /** 쿼리 파라미터가 빠졌을 때. */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiErrorResponse> handleMissingParameter(MissingServletRequestParameterException e) {
+        ErrorCode errorCode = CommonErrorCode.INVALID_REQUEST;
+        return ResponseEntity.status(errorCode.status())
+                .body(new ApiErrorResponse(
+                        errorCode.code(),
+                        errorCode.message(),
+                        List.of(new ApiErrorResponse.FieldError(e.getParameterName(), "꼭 보내야 해요"))));
+    }
+
+    /** 쿼리 파라미터 값이 규칙에 맞지 않을 때. */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleParameterViolation(ConstraintViolationException e) {
+        List<ApiErrorResponse.FieldError> fields = e.getConstraintViolations().stream()
+                .map(violation -> new ApiErrorResponse.FieldError(
+                        lastNode(violation.getPropertyPath().toString()), violation.getMessage()))
+                .toList();
+        ErrorCode errorCode = CommonErrorCode.INVALID_REQUEST;
+        return ResponseEntity.status(errorCode.status())
+                .body(new ApiErrorResponse(errorCode.code(), errorCode.message(), fields));
+    }
+
+    /** JSON이 아닌 본문을 보냈을 때. */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException e) {
+        return toResponse(CommonErrorCode.UNSUPPORTED_MEDIA_TYPE);
+    }
+
     @ExceptionHandler({NoResourceFoundException.class})
     public ResponseEntity<ApiErrorResponse> handleNotFound(Exception e) {
         return toResponse(CommonErrorCode.NOT_FOUND);
@@ -58,6 +90,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception e) {
         log.error("처리하지 못한 오류", e);
         return toResponse(CommonErrorCode.INTERNAL_ERROR);
+    }
+
+    private static String lastNode(String propertyPath) {
+        int lastDot = propertyPath.lastIndexOf('.');
+        return lastDot < 0 ? propertyPath : propertyPath.substring(lastDot + 1);
     }
 
     private ResponseEntity<ApiErrorResponse> toResponse(ErrorCode errorCode) {

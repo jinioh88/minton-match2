@@ -12,3 +12,5 @@
 | 2026-12-29 | `POST /api/v1/auth/signup` | **가입에 필요한 약관이 이용약관 하나로 줄었다.** 개인정보 처리방침은 동의받지 않고 링크로 안내만 한다(L3). `TermsType` enum에서 `PRIVACY_POLICY`를 뺐고, 보내면 `INVALID_REQUEST`. `agreedTerms`가 비면 `TERMS_NOT_AGREED` | **바뀜**(아직 쓰는 곳 없음) | app, web | 공통 세션 |
 | 2026-12-29 | `TermsAgreement.version` | 약관 판은 문서의 **시행일**을 `YYYY-MM-DD`로 적는 것으로 확정 | 설명만 바뀜 | app, web | 공통 세션 |
 | 2026-12-29 | `GET /api/v1/members/nickname-availability`, `PATCH /api/v1/members/me/profile` | **닉네임 중복을 볼 때 자기 자신을 뺀다.** 자기 닉네임의 대소문자만 바꾸는 것이 막혀 있었다. 자기 닉네임은 `available: true`. 닉네임은 데이터베이스를 MySQL로 옮기며 **대소문자를 구분하지 않게 됐다** | 고침 | app, web | [app R5](../../app/docs/requests.md) |
+| 2026-12-29 | `PATCH /api/v1/members/me/profile` | **`PROFILE_REQUIRED` 회원은 더 이상 쓸 수 없다**(403). 설명과 달리 열려 있었다. 가입 마무리는 `POST`를 쓴다 | 고침 | app |
+| 2026-12-29 | 모든 API | JSON이 아닌 본문은 `415 UNSUPPORTED_MEDIA_TYPE`. 쿼리 파라미터가 빠지거나 값이 틀리면 `400 INVALID_REQUEST`. 전에는 `500`이었다 | 고침 | app, web |

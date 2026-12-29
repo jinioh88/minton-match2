@@ -146,6 +146,99 @@ class ProfileTest {
     }
 
     @Test
+    @DisplayName("선호 동네를 하나 남기고 더할 수 있다")
+    void keepOneAreaAndAddAnother() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2022", "동네추가");
+        // signUpActive가 11680 한 곳으로 만든다. 그대로 두고 한 곳을 더한다.
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("areaCodes", List.of("11680", "11410")))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.areas.length()")
+                .isEqualTo(2)
+                .jsonPath("$.areas[0].code")
+                .isEqualTo("11410")
+                .jsonPath("$.areas[1].code")
+                .isEqualTo("11680");
+    }
+
+    @Test
+    @DisplayName("같은 동네를 그대로 보내도 저장된다")
+    void sameAreasAreIdempotent() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2023", "동네그대로");
+
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("areaCodes", List.of("11680")))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.areas.length()")
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("동네를 일부만 바꾼다")
+    void replacePartOfAreas() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2024", "동네교체");
+        String token = signedUp.accessToken();
+
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("areaCodes", List.of("11680", "11410", "41285")))
+                .exchange()
+                .expectStatus()
+                .isOk();
+
+        // 11680은 남기고 11410을 빼고 11710을 더한다
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("areaCodes", List.of("11680", "41285", "11710")))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.areas.length()")
+                .isEqualTo(3)
+                .jsonPath("$.areas[0].code")
+                .isEqualTo("11680")
+                .jsonPath("$.areas[1].code")
+                .isEqualTo("11710")
+                .jsonPath("$.areas[2].code")
+                .isEqualTo("41285");
+    }
+
+    @Test
+    @DisplayName("닉네임 없이 확인을 부르면 400이다")
+    void nicknameAvailabilityNeedsParameter() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2025", "파라미터없음");
+
+        client.get()
+                .uri("/api/v1/members/nickname-availability")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("INVALID_REQUEST")
+                .jsonPath("$.fields[0].field")
+                .isEqualTo("nickname");
+    }
+
+    @Test
     @DisplayName("내 닉네임의 대소문자만 바꿀 수 있다")
     void canChangeOwnNicknameCase() {
         Api.Json signedUp = Api.signUpActive(client, "kakao-2019", "CaseChange");

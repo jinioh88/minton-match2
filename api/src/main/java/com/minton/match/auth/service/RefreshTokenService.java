@@ -51,10 +51,15 @@ public class RefreshTokenService {
      */
     @Transactional
     public Long consume(String token, Instant now) {
+        String tokenHash = hash(token);
         RefreshToken stored = refreshTokenRepository
-                .findByTokenHash(hash(token))
+                .findByTokenHash(tokenHash)
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.REFRESH_TOKEN_INVALID, "없는 갱신 토큰"));
-        refreshTokenRepository.delete(stored);
+
+        // 같은 토큰으로 동시에 들어오면 먼저 지운 쪽만 1을 받는다. 나머지는 이미 쓰인 토큰이다.
+        if (refreshTokenRepository.deleteByTokenHash(tokenHash) == 0) {
+            throw new BusinessException(AuthErrorCode.REFRESH_TOKEN_INVALID, "이미 쓰인 갱신 토큰");
+        }
         if (stored.isExpiredAt(now)) {
             throw new BusinessException(AuthErrorCode.REFRESH_TOKEN_INVALID, "만료된 갱신 토큰");
         }
@@ -64,7 +69,7 @@ public class RefreshTokenService {
     /** 로그아웃. 토큰이 이미 없어도 조용히 넘어간다. */
     @Transactional
     public void revoke(String token) {
-        refreshTokenRepository.findByTokenHash(hash(token)).ifPresent(refreshTokenRepository::delete);
+        refreshTokenRepository.deleteByTokenHash(hash(token));
     }
 
     @Transactional

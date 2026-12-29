@@ -82,8 +82,7 @@ if [ "$result" = "SIGNUP_REQUIRED" ]; then
     status=$(call -X POST "$BASE/api/v1/auth/signup" \
         -H 'Content-Type: application/json' \
         -d "{\"signupToken\":\"$signup_token\",\"ageConfirmed\":true,\"agreedTerms\":[
-             {\"type\":\"TERMS_OF_SERVICE\",\"version\":\"2026-12-01\"},
-             {\"type\":\"PRIVACY_POLICY\",\"version\":\"2026-12-01\"}]}")
+             {\"type\":\"TERMS_OF_SERVICE\",\"version\":\"2026-12-01\"}]}")
     check "응답 코드" "201" "$status"
     check "회원 상태" "PROFILE_REQUIRED" "$(json member.status)"
     member_id=$(json member.memberId)

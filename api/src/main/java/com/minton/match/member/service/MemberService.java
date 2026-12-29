@@ -10,6 +10,8 @@ import com.minton.match.member.repository.MemberRepository;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 /** 프로필 입력과 수정 (S02). */
 @Service
 public class MemberService {
+
+    /** `Member`의 닉네임 유니크 제약 이름. */
+    private static final String NICKNAME_CONSTRAINT = "uk_member_nickname";
 
     private final MemberRepository memberRepository;
     private final NicknamePolicy nicknamePolicy;
@@ -109,14 +114,31 @@ public class MemberService {
         }
     }
 
-    /** 닉네임 유니크 제약에 걸리면 코드로 바꿔 돌려준다. 확인과 저장 사이에 선점될 수 있다. */
+    /**
+     * 닉네임 유니크 제약에 걸리면 코드로 바꿔 돌려준다. 확인과 저장 사이에 선점될 수 있다.
+     *
+     * <p>다른 제약 위반까지 닉네임 중복으로 바꾸면 진짜 원인이 가려지므로, 닉네임 제약일 때만 바꾸고 나머지는 그대로 올려보낸다.
+     */
     private Member flush(Member member) {
         try {
             memberRepository.flush();
         } catch (DataIntegrityViolationException e) {
-            throw new BusinessException(MemberErrorCode.NICKNAME_DUPLICATED, e.getMessage());
+            if (isNicknameConstraint(e)) {
+                throw new BusinessException(MemberErrorCode.NICKNAME_DUPLICATED, e.getMessage());
+            }
+            throw e;
         }
         return member;
+    }
+
+    private boolean isNicknameConstraint(DataIntegrityViolationException e) {
+        Throwable cause = e.getCause();
+        if (cause instanceof ConstraintViolationException violation) {
+            String name = violation.getConstraintName();
+            return name != null && name.toLowerCase(Locale.ROOT).contains(NICKNAME_CONSTRAINT);
+        }
+        String message = e.getMessage();
+        return message != null && message.toLowerCase(Locale.ROOT).contains(NICKNAME_CONSTRAINT);
     }
 
     private List<Area> toAreas(List<String> codes) {

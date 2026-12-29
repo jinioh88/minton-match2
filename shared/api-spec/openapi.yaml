@@ -19,6 +19,9 @@ info:
     - 오류는 모두 같은 형식(`ApiErrorResponse`)으로 나간다. 앱과 웹은 `code`로 분기하고 `message`를 보여준다.
     - 이메일은 받지 않는다. 제공사의 회원 번호로만 사용자를 구분한다.
     - 프로필을 입력하지 않은 회원(`PROFILE_REQUIRED`)이 다른 API를 부르면 `403`과 `PROFILE_REQUIRED`가 나간다.
+      쓸 수 있는 것은 `GET /members/me`, `POST /members/me/profile`,
+      `GET /members/nickname-availability`, `POST /auth/logout`뿐이다. **프로필 수정(`PATCH`)은 할 수 없다.**
+    - 본문을 JSON이 아닌 형식으로 보내면 `415`와 `UNSUPPORTED_MEDIA_TYPE`이 나간다.
     - 손으로 쓴 이 명세와 구현이 어긋나지 않는지 백엔드 테스트(`OpenApiSpecMatchTest`)가 주소와 메서드를 대조한다.
     - 오류의 `message`와 `fields[].message`는 화면에 그대로 보여줄 수 있다.
       [디자인 시스템](../../docs/design/02-design-system.md)의 문구 기준(`~해요`체, 마침표 없음)을 따른다.
@@ -262,6 +265,9 @@ paths:
       description: |
         보낸 항목만 바꾼다. 선택 항목을 지우려면 `null`을 보낸다.
 
+        가입을 마친 회원만 쓸 수 있다. `PROFILE_REQUIRED` 상태에서 부르면 `403`이다.
+        가입을 마무리할 때는 `POST`를 쓴다.
+
         급수를 바꾸면 바꾼 날짜를 남기고, 주최자가 신청자를 볼 때 그 날짜를 함께 본다(A7).
       requestBody:
         required: true
@@ -280,6 +286,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '409':
           description: 닉네임을 이미 쓰고 있다 (`NICKNAME_DUPLICATED`)
           content:

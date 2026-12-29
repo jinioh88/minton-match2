@@ -20,10 +20,13 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class SecurityConfig {
 
-    /** 가입을 마치지 않아도 쓸 수 있는 주소. */
+    /**
+     * 가입을 마치지 않아도 쓸 수 있는 주소.
+     *
+     * <p>프로필 입력(`POST /me/profile`)은 메서드를 따로 지정해 허용한다. 여기에 경로만 넣으면 프로필 수정(`PATCH`)까지 열린다.
+     */
     private static final String[] SIGNUP_ALLOWED = {
-        "/api/v1/members/me", "/api/v1/members/me/profile", "/api/v1/members/nickname-availability",
-        "/api/v1/auth/logout"
+        "/api/v1/members/me", "/api/v1/members/nickname-availability", "/api/v1/auth/logout"
     };
 
     /** 비회원도 볼 수 있는 주소. */
@@ -58,6 +61,9 @@ public class SecurityConfig {
                         .hasAnyRole("SIGNUP", "MEMBER")
                         .requestMatchers(SIGNUP_ALLOWED)
                         .hasAnyRole("SIGNUP", "MEMBER")
+                        // 프로필 수정은 가입을 마친 회원만 한다
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/members/me/profile")
+                        .hasRole("MEMBER")
                         .anyRequest()
                         .hasRole("MEMBER"))
                 .oauth2ResourceServer(oauth2 ->

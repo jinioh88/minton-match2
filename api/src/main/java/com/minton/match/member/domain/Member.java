@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 회원.
@@ -152,13 +153,20 @@ public class Member {
         this.introduction = introduction;
     }
 
+    /**
+     * 선호 동네를 주어진 것으로 맞춘다.
+     *
+     * <p>통째로 비우고 다시 넣으면 안 된다. Hibernate가 추가를 삭제보다 먼저 실행해서, 그대로 두는 동네가 있으면 유니크 제약에 걸린다. 빠진 것만
+     * 빼고 새로 생긴 것만 더한다.
+     */
     private void replaceAreas(Collection<Area> newAreas) {
         Set<Area> unique = new LinkedHashSet<>(newAreas);
         if (unique.size() < MIN_AREAS || unique.size() > MAX_AREAS) {
             throw new IllegalArgumentException("선호 동네는 1~3곳이다: " + unique.size());
         }
-        this.areas.clear();
-        unique.forEach(area -> this.areas.add(new MemberArea(this, area)));
+        this.areas.removeIf(memberArea -> !unique.contains(memberArea.area()));
+        Set<Area> kept = this.areas.stream().map(MemberArea::area).collect(Collectors.toSet());
+        unique.stream().filter(area -> !kept.contains(area)).forEach(area -> this.areas.add(new MemberArea(this, area)));
     }
 
     public Long id() {

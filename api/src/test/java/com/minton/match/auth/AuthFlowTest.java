@@ -229,6 +229,100 @@ class AuthFlowTest {
     }
 
     @Test
+    @DisplayName("같은 갱신 토큰을 동시에 보내면 하나만 성공하고 나머지는 401이다")
+    void concurrentRefreshLeavesOneWinner() throws Exception {
+        String refreshToken = Api.signUp(client, "kakao-1011").refreshToken();
+        int attempts = 4;
+
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(attempts);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.List<java.util.concurrent.Future<Integer>> results = new java.util.ArrayList<>();
+        for (int i = 0; i < attempts; i++) {
+            results.add(pool.submit(() -> {
+                start.await();
+                return client.post()
+                        .uri("/api/v1/auth/token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(Map.of("refreshToken", refreshToken))
+                        .exchange()
+                        .returnResult(String.class)
+                        .getStatus()
+                        .value();
+            }));
+        }
+        start.countDown();
+
+        java.util.List<Integer> statuses = new java.util.ArrayList<>();
+        for (java.util.concurrent.Future<Integer> result : results) {
+            statuses.add(result.get(30, java.util.concurrent.TimeUnit.SECONDS));
+        }
+        pool.shutdown();
+
+        org.assertj.core.api.Assertions.assertThat(statuses).filteredOn(status -> status == 200)
+                .hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(statuses)
+                .describedAs("성공한 하나 말고는 모두 401이어야 한다. 500이 있으면 안 된다")
+                .allSatisfy(status -> org.assertj.core.api.Assertions.assertThat(status).isIn(200, 401));
+    }
+
+    @Test
+    @DisplayName("프로필을 입력하기 전에는 프로필을 수정할 수 없다")
+    void profileRequiredMemberCannotPatch() {
+        Api.Json signedUp = Api.signUp(client, "kakao-1012");
+
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("skillLevel", "B"))
+                .exchange()
+                .expectStatus()
+                .isForbidden()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("PROFILE_REQUIRED");
+    }
+
+    @Test
+    @DisplayName("약관 판이 너무 길면 400이다")
+    void termsVersionTooLong() {
+        String signupToken = Api.socialLogin(client, StubSocialVerifier.tokenFor("kakao-1013"))
+                .string("signupToken");
+
+        client.post()
+                .uri("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "signupToken",
+                        signupToken,
+                        "ageConfirmed",
+                        true,
+                        "agreedTerms",
+                        List.of(Map.of("type", "TERMS_OF_SERVICE", "version", "2026-12-01-너무-긴-판-이름입니다"))))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("INVALID_REQUEST");
+    }
+
+    @Test
+    @DisplayName("JSON이 아닌 본문은 415로 막는다")
+    void nonJsonBodyIsRejected() {
+        client.post()
+                .uri("/api/v1/auth/social-login")
+                .contentType(MediaType.TEXT_PLAIN)
+                .body("provider=KAKAO")
+                .exchange()
+                .expectStatus()
+                .isEqualTo(org.springframework.http.HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+    }
+
+    @Test
     @DisplayName("토큰 없이 내 프로필을 볼 수 없다")
     void meNeedsToken() {
         client.get()
