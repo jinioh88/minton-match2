@@ -74,6 +74,19 @@ class KakaoVerifierTest {
     }
 
     @Test
+    @DisplayName("헤더에 담을 수 없는 토큰은 카카오를 부르지 않고 막는다")
+    void rejectsMalformedToken() {
+        setUp();
+        // 서버에 아무 요청도 기대하지 않는다. 호출하면 server.verify()에서 걸린다.
+
+        assertThatThrownBy(() -> verifier.verify("가짜-토큰"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("INVALID_SOCIAL_TOKEN");
+
+        server.verify();
+    }
+
+    @Test
     @DisplayName("앱 번호를 설정하지 않으면 카카오 로그인이 동작하지 않는다")
     void appIdIsRequired() {
         RestClient.Builder builder = RestClient.builder();

@@ -327,6 +327,46 @@ class ProfileTest {
     }
 
     @Test
+    @DisplayName("선수 출신은 급수 S로 가입한다")
+    void skillLevelS() {
+        String token = Api.signUp(client, "kakao-2015").accessToken();
+
+        client.post()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "nickname", "선수출신",
+                        "gender", "FEMALE",
+                        "skillLevel", "S",
+                        "areaCodes", List.of("11680")))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.profile.skillLevel")
+                .isEqualTo("S");
+    }
+
+    @Test
+    @DisplayName("급수를 S로 바꿀 수 있다")
+    void changeSkillLevelToS() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2016", "에스로변경");
+
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("skillLevel", "S"))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.skillLevel")
+                .isEqualTo("S");
+    }
+
+    @Test
     @DisplayName("닉네임 두 글자는 쓸 수 있다")
     void shortNicknameIsAllowed() {
         String token = Api.signUp(client, "kakao-2013").accessToken();

@@ -8,3 +8,4 @@
 | 2026-12-25 | 위와 같음 | 구현을 마치고 명세를 실제 동작에 맞춤: 로그아웃은 모든 기기에서 로그아웃됨, 닉네임 규칙 확정(2~12자, 한글·영문·숫자), 선호 동네는 코드 순서, `PROVIDER_NOT_SUPPORTED`와 `PROFILE_REQUIRED` 추가 | 해당 없음(첫 공개 전) | app, web | - |
 | 2026-12-27 | `POST /api/v1/members/me/profile` 응답 | 프로필 입력 응답이 `{profile, accessToken, accessTokenExpiresIn}`으로 바뀜. 가입 전에 받은 접근 토큰은 프로필을 끝낸 뒤에도 `PROFILE_REQUIRED`로 남아 403이 나는 문제를 고침. 갱신 토큰은 그대로 쓴다 | 바뀜(아직 쓰는 곳 없음) | app, web | [app R3](../../app/docs/requests.md) |
 | 2026-12-27 | 모든 오류의 `message`, `fields[].message` | 디자인 시스템의 문구 기준에 맞춰 `~해요`체로 바꾸고 마침표를 뺌. 코드(`code`)는 그대로 | 문구만 바뀜 | app, web | [app R4](../../app/docs/requests.md) |
+| 2026-12-29 | `SkillLevel`을 쓰는 모든 API, `GET /api/v1/skill-levels` | **급수가 6단계가 됐다**: `초심 < D < C < B < A < S`. 선수 출신용 `S` 추가. 급수별 설명 문구를 [급수 기준](../../docs/product/03-skill-levels.md)대로 채움 | 값이 늘어남(기존 값은 그대로) | app, web | 공통 세션 |

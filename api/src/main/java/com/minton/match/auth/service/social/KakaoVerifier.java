@@ -21,6 +21,10 @@ public class KakaoVerifier implements SocialVerifier {
 
     private static final Logger log = LoggerFactory.getLogger(KakaoVerifier.class);
 
+    /** HTTP 헤더에 담을 수 있는 문자만 허용한다. 아니면 카카오를 부르지 않고 바로 막는다. */
+    private static final java.util.regex.Pattern HEADER_SAFE =
+            java.util.regex.Pattern.compile("^[\\x21-\\x7E]+$");
+
     private final RestClient restClient;
     private final Long appId;
 
@@ -42,6 +46,10 @@ public class KakaoVerifier implements SocialVerifier {
         if (appId == null) {
             throw new BusinessException(AuthErrorCode.INVALID_SOCIAL_TOKEN, "카카오 앱 번호가 설정되지 않음");
         }
+        if (providerAccessToken == null || !HEADER_SAFE.matcher(providerAccessToken).matches()) {
+            // 토큰 값은 로그에 남기지 않는다.
+            throw new BusinessException(AuthErrorCode.INVALID_SOCIAL_TOKEN, "토큰 형식이 올바르지 않음");
+        }
 
         TokenInfo info;
         try {
@@ -51,7 +59,7 @@ public class KakaoVerifier implements SocialVerifier {
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + providerAccessToken)
                     .retrieve()
                     .body(TokenInfo.class);
-        } catch (RestClientException e) {
+        } catch (RestClientException | IllegalArgumentException e) {
             // 토큰이 틀렸거나 만료됐을 때도 여기로 온다. 토큰 값은 로그에 남기지 않는다.
             throw new BusinessException(AuthErrorCode.INVALID_SOCIAL_TOKEN, "카카오 토큰 확인 실패: " + e.getMessage());
         }

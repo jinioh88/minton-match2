@@ -14,7 +14,8 @@ info:
     ## 규칙
 
     - 시각은 모두 UTC이며 `2026-12-23T01:00:00Z` 형식이다. 한국 시간 표시는 앱과 웹이 한다.
-    - 급수는 `BEGINNER(초심) < D < C < B < A` 순서다.
+    - 급수는 `BEGINNER(초심) < D < C < B < A < S` 순서다. 기준은 대회 이력이고 `S`는 선수 출신이다.
+      자세한 내용은 [급수 기준](../../docs/product/03-skill-levels.md)에 있다.
     - 오류는 모두 같은 형식(`ApiErrorResponse`)으로 나간다. 앱과 웹은 `code`로 분기하고 `message`를 보여준다.
     - 이메일은 받지 않는다. 제공사의 회원 번호로만 사용자를 구분한다.
     - 프로필을 입력하지 않은 회원(`PROFILE_REQUIRED`)이 다른 API를 부르면 `403`과 `PROFILE_REQUIRED`가 나간다.
@@ -341,11 +342,15 @@ paths:
                 - level: BEGINNER
                   order: 1
                   label: 초심
-                  description: (문구 미정)
+                  description: 시작한 지 2년이 안 됐고, 대회에 나간 적이 없어요
                 - level: D
                   order: 2
                   label: D
-                  description: (문구 미정)
+                  description: 시작한 지 2년이 넘었거나, 대회에 나간 적이 있어요
+                - level: S
+                  order: 6
+                  label: S
+                  description: 선수로 활동한 적이 있어요
 
   /api/v1/areas:
     get:
@@ -400,8 +405,8 @@ components:
 
     SkillLevel:
       type: string
-      description: 낮은 급수부터 `BEGINNER < D < C < B < A`
-      enum: [BEGINNER, D, C, B, A]
+      description: 낮은 급수부터 `BEGINNER < D < C < B < A < S`. `S`는 선수 출신
+      enum: [BEGINNER, D, C, B, A, S]
 
     MemberStatus:
       type: string
@@ -526,8 +531,11 @@ components:
         version:
           type: string
           description: |
-            동의한 문서의 판. 문서가 바뀌면 다시 받는다.
-            표기 방법은 아직 정해지지 않아 서버는 문자열을 그대로 저장한다.
+            동의한 문서의 **시행일**을 `YYYY-MM-DD`로 적는다 (2026-12-29 확정).
+            문서가 바뀌면 새 시행일로 다시 받는다.
+
+            서버는 이 값을 그대로 저장하고 날짜로 해석하지 않는다.
+            개발 중에는 `2026-12-01`을 쓴다.
           maxLength: 20
           examples: ['2026-12-01']
 
@@ -701,7 +709,7 @@ components:
           $ref: '#/components/schemas/SkillLevel'
         order:
           type: integer
-          description: 낮을수록 낮은 급수. 1~5
+          description: 낮을수록 낮은 급수. 1~6
         label:
           type: string
           description: 화면에 쓰는 이름

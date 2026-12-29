@@ -19,3 +19,9 @@ auth:
   token:
     # 로컬 전용 값이라 비밀 값이 아니다. 운영은 환경 변수(AUTH_TOKEN_SECRET)로 받는다.
     secret: local-only-development-signing-key-32bytes
+
+social:
+  kakao:
+    # 카카오 개발자 앱 번호. 비밀 값이 아니라 동의 화면에도 드러난다.
+    # 운영에서는 KAKAO_APP_ID 환경 변수로 받는다.
+    app-id: 1716564

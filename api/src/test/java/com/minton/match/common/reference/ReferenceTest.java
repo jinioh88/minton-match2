@@ -14,7 +14,7 @@ class ReferenceTest {
     private RestTestClient client;
 
     @Test
-    @DisplayName("급수 다섯 개가 낮은 급수부터 나온다")
+    @DisplayName("급수 여섯 개가 낮은 급수부터 나오고 설명이 들어 있다")
     void skillLevels() {
         client.get()
                 .uri("/api/v1/skill-levels")
@@ -23,15 +23,23 @@ class ReferenceTest {
                 .isOk()
                 .expectBody()
                 .jsonPath("$.length()")
-                .isEqualTo(5)
+                .isEqualTo(6)
                 .jsonPath("$[0].level")
                 .isEqualTo("BEGINNER")
                 .jsonPath("$[0].label")
                 .isEqualTo("초심")
                 .jsonPath("$[0].order")
                 .isEqualTo(1)
+                .jsonPath("$[0].description")
+                .isEqualTo("시작한 지 2년이 안 됐고, 대회에 나간 적이 없어요")
                 .jsonPath("$[4].level")
-                .isEqualTo("A");
+                .isEqualTo("A")
+                .jsonPath("$[5].level")
+                .isEqualTo("S")
+                .jsonPath("$[5].order")
+                .isEqualTo(6)
+                .jsonPath("$[5].description")
+                .isEqualTo("선수로 활동한 적이 있어요");
     }
 
     @Test
