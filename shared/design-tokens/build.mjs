@@ -26,8 +26,9 @@ const pairs = [
   ['text', 'background', 4.5], ['text', 'surface', 4.5], ['text', 'highlight', 4.5], ['text', 'highlightSubtle', 4.5],
   ['text', 'brandSubtle', 4.5], ['textSecondary', 'background', 4.5], ['textSecondary', 'surface', 4.5],
   ['textSecondary', 'highlightSubtle', 4.5], ['textSecondary', 'brandSubtle', 4.5], ['textOnBrand', 'brand', 4.5],
-  ['textOnBrand', 'brandDeep', 4.5], ['danger', 'background', 4.5], ['danger', 'dangerSubtle', 4.5],
-  ['disabledText', 'disabled', 4.5], ['brand', 'background', 4.5], ['control', 'background', 3], ['focus', 'background', 3],
+  ['textOnDark', 'brandStrong', 4.5], ['textOnDark', 'brandDeep', 4.5], ['textOnDark', 'text', 4.5], ['textOnDark', 'danger', 4.5],
+  ['danger', 'background', 4.5], ['danger', 'dangerSubtle', 4.5],
+  ['disabledText', 'disabled', 4.5], ['brandStrong', 'background', 4.5], ['brandStrong', 'surface', 4.5], ['brandStrong', 'brandSubtle', 4.5], ['control', 'background', 3], ['focus', 'background', 3],
 ].map(([a, b, min]) => [a, b, ratio(c[a], c[b]), min]);
 for (const [k, g] of Object.entries(t.grade)) pairs.push([`grade.${k}.text`, `grade.${k}`, ratio(g.text, g.background), 4.5]);
 const bad = pairs.filter((p) => p[2] < p[3]);
