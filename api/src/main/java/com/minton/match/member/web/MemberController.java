@@ -97,6 +97,6 @@ public class MemberController {
         List<SocialProvider> providers = socialAccountRepository.findAllByMemberId(memberId).stream()
                 .map(SocialAccount::provider)
                 .toList();
-        return MyProfileResponse.of(member, providers);
+        return MyProfileResponse.of(member, providers, memberService.optionalInfoConsent(memberId));
     }
 }

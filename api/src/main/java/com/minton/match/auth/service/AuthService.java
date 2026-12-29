@@ -10,6 +10,7 @@ import com.minton.match.auth.repository.TermsAgreementRepository;
 import com.minton.match.auth.service.social.SocialUser;
 import com.minton.match.auth.service.social.SocialVerifiers;
 import com.minton.match.common.error.BusinessException;
+import com.minton.match.common.error.CommonErrorCode;
 import com.minton.match.member.domain.Member;
 import com.minton.match.member.repository.MemberRepository;
 import java.time.Clock;
@@ -77,6 +78,10 @@ public class AuthService {
             throw new BusinessException(AuthErrorCode.AGE_NOT_CONFIRMED);
         }
         Map<TermsType, String> agreed = command.agreedTerms();
+        // 선택 정보 동의는 이용약관 동의와 묶지 않는다(L3, L10). 가입 단계에서는 프로필이 없어 받을 자리도 없다.
+        if (!TermsType.SIGNUP_ALLOWED.containsAll(agreed.keySet())) {
+            throw new BusinessException(CommonErrorCode.INVALID_REQUEST, "가입에서 받을 수 없는 약관 종류");
+        }
         if (!agreed.keySet().containsAll(TermsType.REQUIRED)) {
             throw new BusinessException(AuthErrorCode.TERMS_NOT_AGREED);
         }

@@ -145,6 +145,32 @@ class AuthFlowTest {
     }
 
     @Test
+    @DisplayName("가입 요청으로는 선택 정보 동의를 받지 않는다")
+    void signupRejectsOptionalInfoConsent() {
+        String signupToken = Api.socialLogin(client, StubSocialVerifier.tokenFor("kakao-1014"))
+                .string("signupToken");
+
+        client.post()
+                .uri("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "signupToken",
+                        signupToken,
+                        "ageConfirmed",
+                        true,
+                        "agreedTerms",
+                        List.of(
+                                Map.of("type", "TERMS_OF_SERVICE", "version", "2026-12-01"),
+                                Map.of("type", "OPTIONAL_PROFILE_INFO", "version", "2026-12-01"))))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("INVALID_REQUEST");
+    }
+
+    @Test
     @DisplayName("가입 토큰이 올바르지 않으면 가입할 수 없다")
     void signupTokenMustBeValid() {
         client.post()

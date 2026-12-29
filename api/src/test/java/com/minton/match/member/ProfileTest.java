@@ -36,7 +36,8 @@ class ProfileTest {
                         "skillLevel", "C",
                         "areaCodes", List.of("11680", "11650", "41285"),
                         "careerMonths", 18,
-                        "introduction", "  주말에 칩니다  "))
+                        "introduction", "  주말에 칩니다  ",
+                        "optionalInfoConsent", Map.of("version", "2026-12-01")))
                 .exchange()
                 .expectStatus()
                 .isOk()
@@ -339,7 +340,13 @@ class ProfileTest {
                 .uri("/api/v1/members/me/profile")
                 .headers(headers -> bearer(headers, token))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("introduction", "잘 부탁합니다", "careerMonths", 24))
+                .body(Map.of(
+                        "introduction",
+                        "잘 부탁합니다",
+                        "careerMonths",
+                        24,
+                        "optionalInfoConsent",
+                        Map.of("version", "2026-12-01")))
                 .exchange()
                 .expectStatus()
                 .isOk()
@@ -470,6 +477,160 @@ class ProfileTest {
                 .exchange()
                 .expectStatus()
                 .isNotFound();
+    }
+
+    @Test
+    @DisplayName("동의 없이 선택 정보를 적을 수 없다")
+    void optionalInfoNeedsConsent() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2026", "동의없음");
+
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("introduction", "동의 없이 적어 본다"))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("OPTIONAL_INFO_CONSENT_REQUIRED");
+    }
+
+    @Test
+    @DisplayName("선택 정보를 지울 때는 동의가 필요 없다")
+    void clearingOptionalInfoNeedsNoConsent() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2027", "지우기만");
+        Map<String, Object> erase = new HashMap<>();
+        erase.put("introduction", null);
+        erase.put("careerMonths", null);
+
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(erase)
+                .exchange()
+                .expectStatus()
+                .isOk();
+    }
+
+    @Test
+    @DisplayName("한 번 동의하면 다시 보내지 않아도 된다")
+    void consentIsRememberedForLaterEdits() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2028", "한번동의");
+        String token = signedUp.accessToken();
+
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("introduction", "처음 적는다", "optionalInfoConsent", Map.of("version", "2026-12-01")))
+                .exchange()
+                .expectStatus()
+                .isOk();
+
+        // 두 번째부터는 동의 없이 고칠 수 있다
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("introduction", "다시 고친다", "careerMonths", 30))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.introduction")
+                .isEqualTo("다시 고친다")
+                .jsonPath("$.careerMonths")
+                .isEqualTo(30);
+    }
+
+    @Test
+    @DisplayName("내 프로필에서 선택 정보 동의 여부를 본다")
+    void profileShowsConsentState() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2029", "동의상태");
+        String token = signedUp.accessToken();
+
+        client.get()
+                .uri("/api/v1/members/me")
+                .headers(headers -> bearer(headers, token))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.optionalInfoConsent")
+                .doesNotExist();
+
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("careerMonths", 12, "optionalInfoConsent", Map.of("version", "2026-12-01")))
+                .exchange()
+                .expectStatus()
+                .isOk();
+
+        client.get()
+                .uri("/api/v1/members/me")
+                .headers(headers -> bearer(headers, token))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.optionalInfoConsent.version")
+                .isEqualTo("2026-12-01")
+                .jsonPath("$.optionalInfoConsent.agreedAt")
+                .isEqualTo("2026-12-23T00:00:00Z");
+    }
+
+    @Test
+    @DisplayName("가입할 때 선택 정보를 동의와 함께 적을 수 있다")
+    void optionalInfoAtSignup() {
+        String token = Api.signUp(client, "kakao-2030").accessToken();
+
+        client.post()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "nickname", "가입때적음",
+                        "gender", "MALE",
+                        "skillLevel", "D",
+                        "areaCodes", List.of("11680"),
+                        "lessonMonths", 6,
+                        "optionalInfoConsent", Map.of("version", "2026-12-01")))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.profile.lessonMonths")
+                .isEqualTo(6)
+                .jsonPath("$.profile.optionalInfoConsent.version")
+                .isEqualTo("2026-12-01");
+    }
+
+    @Test
+    @DisplayName("가입할 때 선택 정보를 동의 없이 적을 수 없다")
+    void optionalInfoAtSignupNeedsConsent() {
+        String token = Api.signUp(client, "kakao-2031").accessToken();
+
+        client.post()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "nickname", "동의없이가입",
+                        "gender", "MALE",
+                        "skillLevel", "D",
+                        "areaCodes", List.of("11680"),
+                        "lessonMonths", 6))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("OPTIONAL_INFO_CONSENT_REQUIRED");
     }
 
     private Map<String, Object> profile(String nickname, List<String> areaCodes) {

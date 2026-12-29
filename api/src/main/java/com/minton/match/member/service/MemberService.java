@@ -1,5 +1,8 @@
 package com.minton.match.member.service;
 
+import com.minton.match.auth.domain.TermsAgreement;
+import com.minton.match.auth.domain.TermsType;
+import com.minton.match.auth.repository.TermsAgreementRepository;
 import com.minton.match.common.error.BusinessException;
 import com.minton.match.common.error.CommonErrorCode;
 import com.minton.match.common.reference.Area;
@@ -24,11 +27,17 @@ public class MemberService {
     private static final String NICKNAME_CONSTRAINT = "uk_member_nickname";
 
     private final MemberRepository memberRepository;
+    private final TermsAgreementRepository termsAgreementRepository;
     private final NicknamePolicy nicknamePolicy;
     private final Clock clock;
 
-    public MemberService(MemberRepository memberRepository, NicknamePolicy nicknamePolicy, Clock clock) {
+    public MemberService(
+            MemberRepository memberRepository,
+            TermsAgreementRepository termsAgreementRepository,
+            NicknamePolicy nicknamePolicy,
+            Clock clock) {
         this.memberRepository = memberRepository;
+        this.termsAgreementRepository = termsAgreementRepository;
         this.nicknamePolicy = nicknamePolicy;
         this.clock = clock;
     }
@@ -49,6 +58,11 @@ public class MemberService {
         }
         checkNickname(command.nickname(), memberId);
 
+        String introduction = normalize(command.introduction());
+        boolean setsOptionalInfo =
+                command.careerMonths() != null || command.lessonMonths() != null || introduction != null;
+        applyOptionalInfoConsent(member, setsOptionalInfo, command.optionalInfoConsentVersion());
+
         member.completeProfile(
                 command.nickname(),
                 command.gender(),
@@ -56,7 +70,7 @@ public class MemberService {
                 toAreas(command.areaCodes()),
                 command.careerMonths(),
                 command.lessonMonths(),
-                normalize(command.introduction()));
+                introduction);
         return flush(member);
     }
 
@@ -64,6 +78,7 @@ public class MemberService {
     @Transactional
     public Member updateProfile(Long memberId, ProfileUpdateCommand command) {
         Member member = get(memberId);
+        applyOptionalInfoConsent(member, setsOptionalInfo(command), command.optionalInfoConsentVersion());
 
         if (command.nickname() != null && !command.nickname().equals(member.nickname())) {
             checkNickname(command.nickname(), memberId);
@@ -95,6 +110,46 @@ public class MemberService {
      *
      * <p>지금 자기가 쓰는 닉네임은 쓸 수 있는 것으로 본다. 대소문자만 바꾸는 경우가 있다.
      */
+    /** 선택 정보에 동의한 가장 최근 기록. 동의한 적이 없으면 비어 있다. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<TermsAgreement> optionalInfoConsent(Long memberId) {
+        return termsAgreementRepository.findFirstByMemberIdAndTypeOrderByAgreedAtDescIdDesc(
+                memberId, TermsType.OPTIONAL_PROFILE_INFO);
+    }
+
+    /**
+     * 선택 정보를 적으려면 안내에 동의해야 한다(L10).
+     *
+     * <p>지우는 요청과 아예 보내지 않는 요청에는 동의가 필요 없다. 한 번 동의했으면 다시 보내지 않아도 된다. 그래야 소개를 고칠 때마다 동의 화면이
+     * 뜨지 않는다.
+     *
+     * <p>동의를 보냈으면 선택 정보를 적든 안 적든 기록한다. 받은 동의를 버리지 않는다.
+     */
+    private void applyOptionalInfoConsent(Member member, boolean setsOptionalInfo, String consentVersion) {
+        if (consentVersion != null) {
+            termsAgreementRepository.save(TermsAgreement.agree(
+                    member, TermsType.OPTIONAL_PROFILE_INFO, consentVersion, clock.instant()));
+            return;
+        }
+        if (!setsOptionalInfo) {
+            return;
+        }
+        if (optionalInfoConsent(member.id()).isEmpty()) {
+            throw new BusinessException(MemberErrorCode.OPTIONAL_INFO_CONSENT_REQUIRED);
+        }
+    }
+
+    /** 이번 요청이 선택 정보를 값으로 채우는지. 지우는 것(`null`)은 아니다. */
+    private boolean setsOptionalInfo(ProfileUpdateCommand command) {
+        return hasValue(command.careerMonths())
+                || hasValue(command.lessonMonths())
+                || (command.introduction() != null && normalize(command.introduction().value()) != null);
+    }
+
+    private boolean hasValue(ProfileUpdateCommand.Optional<Integer> months) {
+        return months != null && months.value() != null;
+    }
+
     @Transactional(readOnly = true)
     public NicknameAvailability checkAvailability(String nickname, Long memberId) {
         if (!nicknamePolicy.isValid(nickname)) {

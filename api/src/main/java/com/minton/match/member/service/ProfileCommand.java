@@ -14,6 +14,7 @@ import java.util.List;
  * @param careerMonths 구력(개월). 선택
  * @param lessonMonths 레슨 기간(개월). 선택
  * @param introduction 소개. 선택
+ * @param optionalInfoConsentVersion 선택 정보에 동의한 안내문의 시행일. 선택 정보를 적지 않으면 {@code null}
  */
 public record ProfileCommand(
         String nickname,
@@ -22,4 +23,5 @@ public record ProfileCommand(
         List<String> areaCodes,
         Integer careerMonths,
         Integer lessonMonths,
-        String introduction) {}
+        String introduction,
+        String optionalInfoConsentVersion) {}

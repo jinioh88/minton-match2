@@ -248,7 +248,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/SignupCompleted'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            요청 값이 올바르지 않거나(`INVALID_REQUEST`),
+            고를 수 없는 동네이거나(`AREA_NOT_FOUND`),
+            동의 없이 선택 정보를 적으려 했다(`OPTIONAL_INFO_CONSENT_REQUIRED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
@@ -548,8 +555,13 @@ components:
         type:
           type: string
           description: |
-            동의받는 약관의 종류. 지금은 이용약관 하나뿐이다.
-            개인정보 처리방침은 동의 대상이 아니므로 보내면 `INVALID_REQUEST`.
+            동의받는 약관의 종류.
+
+            가입 요청(`POST /auth/signup`)에서는 `TERMS_OF_SERVICE`만 받는다.
+            선택 정보 동의(`OPTIONAL_PROFILE_INFO`)는 이용약관 동의와 묶지 않으므로
+            여기에 보내면 `INVALID_REQUEST`다. 프로필 요청의 `optionalInfoConsent`로 보낸다.
+
+            개인정보 처리방침은 동의 대상이 아니다.
           enum: [TERMS_OF_SERVICE]
         version:
           type: string
@@ -559,6 +571,21 @@ components:
 
             서버는 이 값을 그대로 저장하고 날짜로 해석하지 않는다.
             개발 중에는 `2026-12-01`을 쓴다.
+          maxLength: 20
+          examples: ['2026-12-01']
+
+    OptionalInfoConsent:
+      type: object
+      description: |
+        구력, 레슨 기간, 소개를 적는 데 대한 동의(L10).
+
+        **선택 정보를 값으로 채울 때만 필요하다.** 지우거나(`null`) 아예 보내지 않으면 없어도 된다.
+        한 번 동의했으면 다시 보내지 않아도 된다.
+      required: [version]
+      properties:
+        version:
+          type: string
+          description: 동의 화면에 보여준 안내문의 시행일(`YYYY-MM-DD`). 개발 중에는 `2026-12-01`
           maxLength: 20
           examples: ['2026-12-01']
 
@@ -594,6 +621,11 @@ components:
           description: 소개. 선택
           type: [string, 'null']
           maxLength: 300
+        optionalInfoConsent:
+          description: |
+            선택. 구력, 레슨 기간, 소개를 적을 때만 보낸다.
+            앱의 가입 화면은 필수 항목만 받으므로 보통 여기서는 보내지 않는다.
+          $ref: '#/components/schemas/OptionalInfoConsent'
 
     ProfileUpdateRequest:
       type: object
@@ -693,6 +725,19 @@ components:
           description: 연결된 로그인 수단(A8, S28). 이번 주에는 하나뿐이다
           items:
             $ref: '#/components/schemas/SocialProvider'
+        optionalInfoConsent:
+          description: |
+            선택 정보에 동의한 가장 최근 기록. **동의한 적이 없으면 응답에 들어가지 않는다.**
+            앱은 이 값을 보고 동의 화면을 띄울지 정한다.
+          type: object
+          required: [version, agreedAt]
+          properties:
+            version:
+              type: string
+              examples: ['2026-12-01']
+            agreedAt:
+              type: string
+              format: date-time
 
     Area:
       type: object

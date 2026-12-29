@@ -45,6 +45,10 @@ public class ProfileUpdateRequest {
     @Valid
     private NullableIntroduction introduction;
 
+    /** 선택 정보를 적을 때만 보낸다. 이미 동의한 적이 있으면 보내지 않아도 된다. */
+    @Valid
+    private OptionalInfoConsentRequest optionalInfoConsent;
+
     /** 적어도 하나는 보내야 한다. */
     public boolean isEmpty() {
         return nickname == null
@@ -64,7 +68,8 @@ public class ProfileUpdateRequest {
                 areaCodes,
                 careerMonths == null ? null : ProfileUpdateCommand.Optional.of(careerMonths.value()),
                 lessonMonths == null ? null : ProfileUpdateCommand.Optional.of(lessonMonths.value()),
-                introduction == null ? null : ProfileUpdateCommand.Optional.of(introduction.value()));
+                introduction == null ? null : ProfileUpdateCommand.Optional.of(introduction.value()),
+                optionalInfoConsent == null ? null : optionalInfoConsent.version());
     }
 
     public void setNickname(String nickname) {
@@ -93,6 +98,10 @@ public class ProfileUpdateRequest {
 
     public void setIntroduction(NullableIntroduction introduction) {
         this.introduction = introduction;
+    }
+
+    public void setOptionalInfoConsent(OptionalInfoConsentRequest optionalInfoConsent) {
+        this.optionalInfoConsent = optionalInfoConsent;
     }
 
     /** 구력과 레슨 기간(개월). {@code null}을 보내면 지운다. */

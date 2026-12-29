@@ -65,4 +65,8 @@ public class TermsAgreement {
     public String version() {
         return version;
     }
+
+    public Instant agreedAt() {
+        return agreedAt;
+    }
 }
