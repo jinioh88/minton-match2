@@ -113,6 +113,11 @@ curl -X POST http://localhost:8080/api/v1/auth/social-login \
 - 이어서 `POST /api/v1/auth/signup`에 그 `signupToken`과 약관 동의를 보내면 가입이 된다
 - 같은 계정으로 다시 로그인하면 `{"result":"LOGIN", ...}`에 같은 `memberId`가 나와야 한다
 
+## 확인 결과 (2026-12-29)
+
+사용자가 실제 카카오 계정 토큰으로 `scripts/kakao-signup-check.sh`를 실행해 15단계 모두 통과했다.
+가입, 프로필 입력, 재로그인 시 같은 회원, 토큰 재발급과 차단, 로그아웃을 확인했다.
+
 ## 남는 일
 
 앱 등록이 끝나도 아래는 따로 봐야 한다.
