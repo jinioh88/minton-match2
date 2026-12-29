@@ -1,11 +1,23 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// `--dart-define-from-file`로 넣은 값. Flutter가 base64로 묶어 넘긴다.
+val dartDefines: Map<String, String> =
+    (project.findProperty("dart-defines") as String?)
+        .orEmpty()
+        .split(",")
+        .filter { it.isNotEmpty() }
+        .map { String(Base64.getDecoder().decode(it)).split("=", limit = 2) }
+        .filter { it.size == 2 }
+        .associate { (name, value) -> name to value }
+
 android {
-    namespace = "com.mintonmatch.app"
+    namespace = "com.mintontrip.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,10 +27,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.mintonmatch.app"
+        applicationId = "com.mintontrip.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26
+        manifestPlaceholders["kakaoScheme"] = "kakao" + dartDefines["KAKAO_NATIVE_APP_KEY"].orEmpty()
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)

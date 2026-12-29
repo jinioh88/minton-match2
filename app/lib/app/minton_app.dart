@@ -10,7 +10,7 @@ class MintonApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
-      title: '민턴매치',
+      title: '민턴트립',
       theme: buildAppTheme(),
       locale: const Locale('ko'),
       supportedLocales: const [Locale('ko')],

@@ -1,4 +1,4 @@
-package com.mintonmatch.app
+package com.mintontrip.app
 
 import io.flutter.embedding.android.FlutterActivity
 

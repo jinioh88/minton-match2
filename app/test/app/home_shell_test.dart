@@ -1,10 +1,11 @@
 import 'dart:ui' show Tristate;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:minton_design_tokens/tokens.dart';
-import 'package:minton_match/app/minton_app.dart';
+
+import '../support/fake_api.dart';
+import '../support/pump.dart';
 
 const _tabs = {'찾기': '모임 찾기', '내 모임': '내 모임', '채팅': '채팅', '내 정보': '내 정보'};
 
@@ -14,10 +15,8 @@ Finder _tab(String label) =>
 Finder _title(String title) =>
     find.descendant(of: find.byType(AppBar), matching: find.text(title));
 
-Future<void> _pumpApp(WidgetTester tester) async {
-  await tester.pumpWidget(const ProviderScope(child: MintonApp()));
-  await tester.pumpAndSettle();
-}
+Future<void> _pumpApp(WidgetTester tester) =>
+    pumpApp(tester, credentials: memberCredentials);
 
 void main() {
   testWidgets('처음에는 찾기 화면이 열린다', (tester) async {

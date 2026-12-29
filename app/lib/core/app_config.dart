@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// 실행할 때 `--dart-define-from-file`로 넣은 설정.
 /// 앱에 넣은 값은 누구나 꺼내 볼 수 있으므로 비밀 값을 두지 않는다.
 abstract final class AppConfig {
@@ -5,4 +7,34 @@ abstract final class AppConfig {
     'API_BASE_URL',
     defaultValue: 'http://localhost:8080',
   );
+
+  static const kakaoNativeAppKey = String.fromEnvironment(
+    'KAKAO_NATIVE_APP_KEY',
+  );
+
+  /// 약관 문서의 주소. 웹(W07)이 생기기 전에는 비어 있다.
+  static const termsUrl = String.fromEnvironment('TERMS_URL');
+  static const privacyUrl = String.fromEnvironment('PRIVACY_URL');
+
+  /// 동의받는 이용약관의 판. 시행일을 적는다. 기본값은 개발용이다.
+  static const termsVersion = String.fromEnvironment(
+    'TERMS_VERSION',
+    defaultValue: '2026-12-01',
+  );
+
+  /// 선택 정보 안내문의 판. 안내문을 바꾸면 함께 바꾼다.
+  static const optionalInfoVersion = String.fromEnvironment(
+    'OPTIONAL_INFO_VERSION',
+    defaultValue: '2026-12-01',
+  );
+
+  /// 출시용 빌드가 암호화하지 않은 주소로 토큰을 보내지 않게 막는다.
+  static void validate({
+    String baseUrl = apiBaseUrl,
+    bool isRelease = kReleaseMode,
+  }) {
+    if (isRelease && !baseUrl.startsWith('https://')) {
+      throw StateError('출시용 빌드의 API_BASE_URL은 https여야 한다');
+    }
+  }
 }
