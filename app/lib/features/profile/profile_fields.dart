@@ -134,7 +134,7 @@ class _GradeOption extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: BorderSide(
-            color: selected ? AppColors.brand : AppColors.divider,
+            color: selected ? AppColors.brandStrong : AppColors.divider,
             width: 2,
           ),
         ),

@@ -165,7 +165,7 @@ class _DocumentLink extends StatelessWidget {
     style: TextButton.styleFrom(
       minimumSize: const Size.square(AppSize.touch),
       padding: EdgeInsets.zero,
-      foregroundColor: AppColors.brand,
+      foregroundColor: AppColors.brandStrong,
       textStyle: AppText.bodySmall,
     ),
     onPressed: () => _open(context),
@@ -200,7 +200,7 @@ class _CheckRow extends StatelessWidget {
                 children: [
                   Checkbox(
                     value: checked,
-                    activeColor: AppColors.brand,
+                    activeColor: AppColors.brandStrong,
                     onChanged: (value) => onChanged(value ?? false),
                   ),
                   Expanded(child: Text(label, style: style)),

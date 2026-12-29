@@ -70,7 +70,7 @@ void main() {
     await _pumpApp(tester);
 
     final theme = Theme.of(tester.element(find.byType(NavigationBar)));
-    expect(theme.colorScheme.primary, AppColors.brand);
+    expect(theme.colorScheme.primary, AppColors.brandStrong);
     expect(theme.scaffoldBackgroundColor, AppColors.background);
     expect(theme.textTheme.bodyLarge?.fontSize, AppText.body.fontSize);
     expect(theme.textTheme.bodyLarge?.fontFamily, 'Pretendard');

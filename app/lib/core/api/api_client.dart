@@ -28,6 +28,11 @@ final apiClientProvider = Provider<ApiClient>(
 class ApiClient {
   ApiClient(this._dio, this._session);
 
+  static const _busyRetryDelays = [
+    Duration(milliseconds: 300),
+    Duration(seconds: 1),
+  ];
+
   final Dio _dio;
   final Session _session;
   Future<void>? _refreshing;
@@ -92,7 +97,32 @@ class ApiClient {
   bool _isCurrent(Credentials credentials) =>
       _session.current?.refreshToken == credentials.refreshToken;
 
+  /// 서버가 몰려 처리하지 못했으면(`SERVICE_BUSY`) 잠깐 쉬고 같은 요청을 다시 보낸다.
   Future<Object?> _send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, dynamic>? query,
+    String? token,
+  }) async {
+    for (final delay in _busyRetryDelays) {
+      try {
+        return await _sendOnce(
+          method,
+          path,
+          body: body,
+          query: query,
+          token: token,
+        );
+      } on ApiException catch (error) {
+        if (error.code != 'SERVICE_BUSY') rethrow;
+      }
+      await Future<void>.delayed(delay);
+    }
+    return _sendOnce(method, path, body: body, query: query, token: token);
+  }
+
+  Future<Object?> _sendOnce(
     String method,
     String path, {
     Object? body,

@@ -169,7 +169,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
               value: (_step + 1) / _steps,
               minHeight: AppSpace.xs,
               borderRadius: BorderRadius.circular(AppRadius.full),
-              color: AppColors.brand,
+              color: AppColors.brandStrong,
               backgroundColor: AppColors.divider,
             ),
           ),

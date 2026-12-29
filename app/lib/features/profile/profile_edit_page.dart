@@ -331,7 +331,7 @@ class _OptionalNotice extends StatelessWidget {
                 children: [
                   Checkbox(
                     value: consented,
-                    activeColor: AppColors.brand,
+                    activeColor: AppColors.brandStrong,
                     onChanged: (value) => onChanged(value ?? false),
                   ),
                   const Expanded(
@@ -391,7 +391,7 @@ class _PickRow extends StatelessWidget {
                       Text(
                         '바꾸기',
                         style: AppText.bodySmall.copyWith(
-                          color: AppColors.brand,
+                          color: AppColors.brandStrong,
                         ),
                       ),
                     ],

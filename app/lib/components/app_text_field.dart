@@ -77,7 +77,7 @@ class AppTextField extends StatelessWidget {
                 error == null ? AppColors.control : AppColors.danger,
               ),
               focusedBorder: border(
-                error == null ? AppColors.brand : AppColors.danger,
+                error == null ? AppColors.brandStrong : AppColors.danger,
                 2,
               ),
               disabledBorder: border(AppColors.divider),

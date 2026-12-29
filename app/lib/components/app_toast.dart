@@ -14,7 +14,7 @@ void showAppToast(BuildContext context, String message) {
         ),
         content: Text(
           message,
-          style: AppText.bodySmall.copyWith(color: AppColors.textOnBrand),
+          style: AppText.bodySmall.copyWith(color: AppColors.textOnDark),
         ),
       ),
     );

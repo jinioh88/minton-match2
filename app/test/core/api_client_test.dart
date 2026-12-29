@@ -102,6 +102,62 @@ void main() {
     expect(app.storage.value?.refreshToken, 'refresh-1');
   });
 
+  final busy = FakeApi.error(503, 'SERVICE_BUSY', '잠시 후 다시 시도해 주세요');
+
+  test('갱신이 몰려 503을 받으면 같은 토큰으로 다시 보낸다', () async {
+    var calls = 0;
+    final (app, client) = await create({
+      _me: _onlyFresh,
+      _token: (request) =>
+          ++calls < 3 ? busy(request) : FakeApi.reply(200, _newTokens)(request),
+    });
+
+    await client.request('GET', '/api/v1/members/me');
+
+    expect(app.api.of(_token).map((request) => request.body), [
+      for (var i = 0; i < 3; i++) {'refreshToken': 'refresh-1'},
+    ]);
+    expect(app.storage.value?.refreshToken, 'refresh-2');
+  });
+
+  test('503이 이어져도 로그아웃되지 않는다', () async {
+    final (app, client) = await create({_me: _onlyFresh, _token: busy});
+
+    await expectLater(
+      client.request('GET', '/api/v1/members/me'),
+      throwsA(isA<ApiException>().having((e) => e.status, 'status', 503)),
+    );
+    expect(app.api.of(_token), hasLength(3));
+    expect(app.container.read(sessionStatusProvider), SessionStatus.member);
+    expect(app.storage.value?.refreshToken, 'refresh-1');
+  });
+
+  test('503 뒤에 이미 쓴 토큰이라고 하면 로그아웃된다', () async {
+    var calls = 0;
+    final (app, client) = await create({
+      _me: _onlyFresh,
+      _token: (request) => ++calls == 1
+          ? busy(request)
+          : FakeApi.error(401, 'REFRESH_TOKEN_INVALID', '다시 로그인해 주세요')(request),
+    });
+
+    await expectLater(
+      client.request('GET', '/api/v1/members/me'),
+      throwsA(isA<ApiException>()),
+    );
+    expect(app.container.read(sessionStatusProvider), SessionStatus.guest);
+  });
+
+  test('이유를 모르는 503은 다시 보내지 않는다', () async {
+    final (app, client) = await create({_me: FakeApi.reply(503)});
+
+    await expectLater(
+      client.request('GET', '/api/v1/members/me'),
+      throwsA(isA<ApiException>()),
+    );
+    expect(app.api.of(_me), hasLength(1));
+  });
+
   test('갱신하는 사이에 로그아웃하면 되살아나지 않는다', () async {
     final refreshed = Completer<Reply>();
     final (app, client) = await create({_token: (_) => refreshed.future});

@@ -4,16 +4,18 @@ import 'package:minton_design_tokens/tokens.dart';
 /// 디자인 토큰을 Material 테마로 옮긴다. 밝은 화면만 지원한다.
 ThemeData buildAppTheme() {
   const colors = ColorScheme.light(
-    primary: AppColors.brand,
-    onPrimary: AppColors.textOnBrand,
+    // Material 위젯은 primary를 흰 바탕의 글자와 테두리에도 쓴다. 밝은 brand는
+    // 읽히지 않으므로 면을 채우는 컴포넌트에서만 직접 쓴다.
+    primary: AppColors.brandStrong,
+    onPrimary: AppColors.textOnDark,
     primaryContainer: AppColors.brandSubtle,
     onPrimaryContainer: AppColors.brandDeep,
-    secondary: AppColors.brand,
-    onSecondary: AppColors.textOnBrand,
+    secondary: AppColors.brandStrong,
+    onSecondary: AppColors.textOnDark,
     secondaryContainer: AppColors.brandSubtle,
     onSecondaryContainer: AppColors.brandDeep,
     error: AppColors.danger,
-    onError: AppColors.textOnBrand,
+    onError: AppColors.textOnDark,
     surface: AppColors.background,
     onSurface: AppColors.text,
     onSurfaceVariant: AppColors.textSecondary,
@@ -59,5 +61,5 @@ ThemeData buildAppTheme() {
 
 Color _tabColor(Set<WidgetState> states) =>
     states.contains(WidgetState.selected)
-    ? AppColors.brand
+    ? AppColors.brandStrong
     : AppColors.textSecondary;
