@@ -16,3 +16,5 @@
 | 2026-12-29 | 모든 API | JSON이 아닌 본문은 `415 UNSUPPORTED_MEDIA_TYPE`. 쿼리 파라미터가 빠지거나 값이 틀리면 `400 INVALID_REQUEST`. 전에는 `500`이었다 | 고침 | app, web |
 | 2026-12-29 | `POST`·`PATCH /api/v1/members/me/profile`, `GET /api/v1/members/me` | **선택 정보(구력, 레슨 기간, 소개)를 적을 때 동의를 받는다**(L10). 요청에 `optionalInfoConsent`(안내문 시행일)를 더했고, 동의 없이 적으면 `400 OPTIONAL_INFO_CONSENT_REQUIRED`. 지우거나 안 보내면 동의가 필요 없고, 한 번 동의하면 다시 보내지 않아도 된다. `GET /members/me`에 동의 기록이 들어간다 | **바뀜**(선택 정보를 보내던 요청) | app, web | 공통 세션 |
 | 2026-12-29 | `POST /api/v1/auth/signup` | 가입 요청의 `agreedTerms`로 `OPTIONAL_PROFILE_INFO`를 보내면 `INVALID_REQUEST`. 선택 정보 동의는 이용약관 동의와 묶지 않는다 | 고침 | app |
+| 2026-12-29 | `POST /api/v1/auth/token` | 같은 갱신 토큰을 동시에 보내면 드물게 `500`이 났다(MySQL 교착 상태). 지우기 전에 행을 잠가 한 번에 하나씩 지나가게 고쳤다. 이제 하나만 `200`, 나머지는 `401` | 고침 | app, web |
+| 2026-12-29 | `GET /api/v1/members/me` | 명세가 `optionalInfoConsent`를 "응답에 들어가지 않는다"고 적었으나 실제로는 `null`이 온다. 다른 선택 항목과 같다. 명세를 실제 동작에 맞췄다 | 설명만 바뀜 | app, web |

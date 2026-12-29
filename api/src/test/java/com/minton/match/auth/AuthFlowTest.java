@@ -258,7 +258,7 @@ class AuthFlowTest {
     @DisplayName("같은 갱신 토큰을 동시에 보내면 하나만 성공하고 나머지는 401이다")
     void concurrentRefreshLeavesOneWinner() throws Exception {
         String refreshToken = Api.signUp(client, "kakao-1011").refreshToken();
-        int attempts = 4;
+        int attempts = 8;
 
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(attempts);
         java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
@@ -287,7 +287,7 @@ class AuthFlowTest {
         org.assertj.core.api.Assertions.assertThat(statuses).filteredOn(status -> status == 200)
                 .hasSize(1);
         org.assertj.core.api.Assertions.assertThat(statuses)
-                .describedAs("성공한 하나 말고는 모두 401이어야 한다. 500이 있으면 안 된다")
+                .describedAs("성공한 하나 말고는 모두 401이어야 한다. 교착 상태로 500이 나오면 안 된다")
                 .allSatisfy(status -> org.assertj.core.api.Assertions.assertThat(status).isIn(200, 401));
     }
 

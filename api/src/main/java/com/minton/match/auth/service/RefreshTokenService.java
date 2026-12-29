@@ -11,6 +11,9 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class RefreshTokenService {
+
+    private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
 
     private static final int TOKEN_BYTES = 32;
 
@@ -52,9 +57,16 @@ public class RefreshTokenService {
     @Transactional
     public Long consume(String token, Instant now) {
         String tokenHash = hash(token);
-        RefreshToken stored = refreshTokenRepository
-                .findByTokenHash(tokenHash)
-                .orElseThrow(() -> new BusinessException(AuthErrorCode.REFRESH_TOKEN_INVALID, "없는 갱신 토큰"));
+        RefreshToken stored;
+        try {
+            stored = refreshTokenRepository
+                    .findByTokenHashForUpdate(tokenHash)
+                    .orElseThrow(() -> new BusinessException(AuthErrorCode.REFRESH_TOKEN_INVALID, "없는 갱신 토큰"));
+        } catch (CannotAcquireLockException e) {
+            // 같은 토큰을 두고 다투다 데이터베이스가 한쪽을 물린 것이다. 어느 쪽이든 이 토큰은 이미 쓰이는 중이다.
+            log.warn("갱신 토큰 잠금을 잡지 못했다. 이미 쓰이는 중으로 본다");
+            throw new BusinessException(AuthErrorCode.REFRESH_TOKEN_INVALID, "잠금 경합");
+        }
 
         // 같은 토큰으로 동시에 들어오면 먼저 지운 쪽만 1을 받는다. 나머지는 이미 쓰인 토큰이다.
         if (refreshTokenRepository.deleteByTokenHash(tokenHash) == 0) {

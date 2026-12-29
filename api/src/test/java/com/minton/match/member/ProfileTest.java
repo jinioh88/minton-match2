@@ -559,8 +559,9 @@ class ProfileTest {
                 .expectStatus()
                 .isOk()
                 .expectBody()
+                // 동의한 적이 없으면 null이 온다. 다른 선택 항목(careerMonths 등)과 같은 방식이다.
                 .jsonPath("$.optionalInfoConsent")
-                .doesNotExist();
+                .isEmpty();
 
         client.patch()
                 .uri("/api/v1/members/me/profile")

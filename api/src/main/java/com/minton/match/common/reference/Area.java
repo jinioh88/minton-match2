@@ -12,7 +12,8 @@ import java.util.stream.Collectors;
  *
  * <p>코드는 행정표준코드의 시군구 코드 5자리다.
  *
- * <p><b>주의:</b> 코드 값은 행정안전부 공식 자료와 아직 대조하지 않았다. 출시 전에 확인해야 한다.
+ * <p>코드는 2026-12-29에 <a href="https://www.code.go.kr/stdcode/regCodeL.do">행정표준코드관리시스템</a>에서 28개를 하나씩
+ * 대조해 확인했다. 코드와 이름이 모두 일치한다.
  */
 public enum Area {
     JONGNO("11110", "종로구", Sido.SEOUL),
