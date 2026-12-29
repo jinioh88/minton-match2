@@ -15,7 +15,7 @@
 ```mermaid
 flowchart LR
   APP[Flutter 앱] -->|HTTPS, WebSocket| API
-  WEB[Next.js 웹<br/>공유 페이지, 관리자] -->|HTTPS| API
+  WEB[Next.js 웹<br/>이용자 화면, 공유 페이지, 관리자] -->|HTTPS| API
   subgraph AWS 기존 서버
     API[Spring Boot API]
   end
@@ -64,7 +64,7 @@ flowchart LR
 
 ### 로그인
 
-앱에서 받은 제공사 토큰을 서버가 확인하고, 서비스 자체 토큰을 발급한다. 자세한 내용은 [0003](adr/0003-social-login.md)에 있다.
+앱이나 웹에서 받은 제공사 토큰을 서버가 확인하고, 서비스 자체 토큰을 발급한다. 웹은 토큰을 스크립트가 읽을 수 없는 쿠키에 둔다. 자세한 내용은 [0003](adr/0003-social-login.md)에 있다.
 
 ### 시간
 
