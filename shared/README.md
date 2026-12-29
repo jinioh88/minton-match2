@@ -4,6 +4,6 @@
 
 | 경로 | 내용 |
 |---|---|
-| [backlog/](backlog/README.md) | 할 일과 프로젝트별 진행 상태 |
-| [api-spec/](api-spec/README.md) | OpenAPI 명세 |
+| [backlog/](backlog/README.md) | 이번 주 범위, 스토리와 완료 조건 |
+| [api-spec/](api-spec/README.md) | OpenAPI 명세와 변경 기록 (백엔드 세션이 관리) |
 | [design-tokens/](design-tokens/README.md) | 색상, 간격, 글꼴 값 |

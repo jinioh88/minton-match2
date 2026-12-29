@@ -1,0 +1,12 @@
+# tokens.json에서 자동으로 만든 파일. 직접 수정하지 않는다.
+name: minton_design_tokens
+description: 민턴트립 디자인 값
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter

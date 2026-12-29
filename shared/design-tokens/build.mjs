@@ -59,9 +59,24 @@ dart += '\nabstract final class AppText {\n';
 for (const [k, f] of fonts) dart += `  static const ${k} = TextStyle(fontFamily: '${t.font.family}', fontSize: ${f.size}, height: ${f.lineHeight}, fontWeight: FontWeight.w${f.weight});\n`;
 dart += '}\n';
 
+const pubspec = `# ${head}
+name: minton_design_tokens
+description: 민턴트립 디자인 값
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+`;
+
 const outputs = [
   [join(here, 'dist/tokens.css'), css],
-  [join(here, 'dist/tokens.dart'), dart],
+  [join(here, 'dist/flutter/lib/tokens.dart'), dart],
+  [join(here, 'dist/flutter/pubspec.yaml'), pubspec],
   [join(here, '../../docs/design/design-system/tokens.css'), css],
 ];
 if (process.argv.includes('--check')) {

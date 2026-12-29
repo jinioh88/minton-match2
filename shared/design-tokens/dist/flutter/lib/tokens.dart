@@ -27,7 +27,8 @@ enum Grade {
   d('D', 'D', 2, Color(0xFFB5E2C7), Color(0xFF10231B)),
   c('C', 'C', 3, Color(0xFF6CC195), Color(0xFF10231B)),
   b('B', 'B', 4, Color(0xFF1B7049), Color(0xFFFFFFFF)),
-  a('A', 'A', 5, Color(0xFF083524), Color(0xFFFFFFFF));
+  a('A', 'A', 5, Color(0xFF083524), Color(0xFFFFFFFF)),
+  s('S', 'S', 6, Color(0xFF0A0D0C), Color(0xFFFFFFFF));
 
   const Grade(this.label, this.short, this.order, this.background, this.text);
   final String label;

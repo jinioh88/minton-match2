@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>민턴매치 앱 시안</title>
+<title>민턴트립 앱 시안</title>
 <meta name="claude:search" content="배드민턴 매칭 앱의 눌러 볼 수 있는 시안. 참가자가 모집 글을 찾아 로그인하고 신청하는 흐름과, 주최자가 급수별로 모집하고 신청자를 승인하는 흐름을 휴대전화 화면에서 체험한다. 초록색 코트 바닥 위에 흰 앱 화면이 놓인 모습. 앱 프로토타입, 클릭 목업.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -51,7 +51,7 @@ h1{font-size:36px;line-height:1.1;margin:0 0 12px;font-weight:800;letter-spacing
 .tag.hit{background:var(--hit)}.tag.ok{background:var(--court);color:#fff}.tag.no{background:#fbeae8;color:var(--bad)}
 .line{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
 .g{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
-.gA{background:#083524;color:#fff}.gB{background:#1b7049;color:#fff}.gC{background:#6cc195}.gD{background:#b5e2c7}.g초심{background:#e4f5ea}
+.gS{background:#0a0d0c;color:#fff}.gA{background:#083524;color:#fff}.gB{background:#1b7049;color:#fff}.gC{background:#6cc195}.gD{background:#b5e2c7}.g초심{background:#e4f5ea}
 .gx{border:2px dashed #8a9b92;color:var(--sub);font-size:13px}.gm{background:var(--hit);border:2px dashed var(--ink);color:var(--ink)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
 .slot{padding:12px 14px;border-radius:12px;background:var(--soft);margin-top:8px}.slot.hit{background:#fff6bf}
@@ -93,18 +93,18 @@ textarea{resize:none;height:84px}
 <main class="page">
 <svg class="lines" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="#fff"><path vector-effect="non-scaling-stroke" stroke-width="4" d="M.5 1H99.5V99H.5ZM.5 56H99.5M.5 90H99.5M7 56V99M93 56V99M50 56V99"/></svg>
 <section class="side">
-<h1>민턴매치<br>앱 시안</h1>
+<h1>민턴트립<br>앱 시안</h1>
 <p>역할을 바꿔 가며 눌러 보세요. 참가자가 신청하면 주최자 화면에 그대로 나타납니다.</p>
 <div class="role" id="role"></div>
-<p class="note" style="margin-top:14px">서비스 이름, 사람, 체육관, 가격은 모두 예시이며, 오늘은 12월 22일로 고정되어 있습니다.</p>
+<p class="note" style="margin-top:14px">사람, 체육관, 가격은 모두 예시이며, 오늘은 12월 22일로 고정되어 있습니다.</p>
 </section>
 <section class="phone" id="phone" aria-label="앱 화면"></section>
 <section class="side" id="panel"></section>
 </main>
 <script>
 {
-const G=['A','B','C','D','초심'];
-const GD={초심:'시작한 지 얼마 안 됐고 대회 경험이 없어요',D:'기본 타구와 경기 규칙을 알아요',C:'복식 로테이션이 익숙해요',B:'지역 대회에서 꾸준히 입상해요',A:'동호인 최상위 수준이에요'};
+const G=['S','A','B','C','D','초심'];
+const GD={초심:'시작한 지 2년이 안 됐고, 대회에 나간 적이 없어요',D:'시작한 지 2년이 넘었거나, 대회에 나간 적이 있어요',C:'D조 대회에서 우승한 적이 있어요',B:'C조 대회에서 우승한 적이 있어요',A:'B조 대회에서 우승한 적이 있어요',S:'선수로 활동한 적이 있어요'};
 const W=['일','월','화','수','목','금','토'],TODAY=new Date(2026,11,22),MAX=new Date(2027,1,20);
 const key=d=>String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0');
 const dt=k=>{const[a,b]=k.split('/').map(Number);return new Date(a===12?2026:2027,a-1,b)};
@@ -127,7 +127,7 @@ const fresh=()=>({role:'guest',err:'',toast:'',sheet:null,
  {id:4,type:'개인',d:'12/23',t:'20:00~22:00',gu:'마포구',place:'강변체육관',fee:'9,000',host:'성호',sex:'무관',note:'',slots:[{gs:['A','B'],cap:3}],
   mem:[m('성호','A','host'),m('민재','B','신청')],apps:[],chat:[]}],
  st:{},f:null});
-const form=()=>({step:1,type:'개인',d:'12/27',a:'14:00',b:'17:00',gu:'은평구',place:'',slots:[{hi:'B',lo:'C',cap:4},{hi:'D',lo:'초심',cap:2}],have:{A:0,B:0,C:0,D:0,초심:0},fee:'',sex:'무관',note:''});
+const form=()=>({step:1,type:'개인',d:'12/27',a:'14:00',b:'17:00',gu:'은평구',place:'',slots:[{hi:'B',lo:'C',cap:4},{hi:'D',lo:'초심',cap:2}],have:{S:0,A:0,B:0,C:0,D:0,초심:0},fee:'',sex:'무관',note:''});
 let S=fresh(),tm;
 const me=()=>S.me[S.role],nav=()=>S.nav[S.role],cur=()=>nav().at(-1),P=id=>S.posts.find(p=>p.id===+id);
 const rng=a=>a.length>1?a[0]+'~'+a.at(-1):a[0];
@@ -185,7 +185,7 @@ login(){return scr('',`<p class="big">3초 만에 가입하고<br>빈자리에 �
 terms(){const a=me().agree;return scr('약관 동의',`<p class="big">시작하기 전에<br>확인해 주세요</p><button class="pick" data-a="agree" aria-pressed="${a}"><span class="g ${a?'gB':'gx'}">${a?'✓':''}</span><span><b>모두 동의합니다</b>만 14세 이상이며, 이용약관과 개인정보 처리방침에 동의해요</span></button>`,B('agreed','다음','btn',a?'':'disabled'))},
 profile(){const u=me(),n=u.step;return scr('프로필 만들기',`<div class="bar" role="img" aria-label="3단계 중 ${n}단계"><i style="width:${n/3*100}%"></i></div>${
  n===1?`<p class="big">어떻게 불러 드릴까요?</p><label for="nm">닉네임</label><input type="text" id="nm" maxlength="10" data-b="name" value="${h(u.name)}" placeholder="예: 콕콕이"><p class="lab">성별</p><div class="two">${['여','남'].map(x=>chip('sex:'+x,x+'성',u.sex===x)).join('')}</div>`:
- n===2?`<p class="big">급수를 골라 주세요</p><p class="muted">잘 모르겠으면 설명을 보고 가까운 것을 고르세요. 나중에 바꿀 수 있어요.</p>${[...G].reverse().map(g=>`<button class="pick" data-a="g:${g}" aria-pressed="${u.g===g}">${tok(g)}<span><b>${g}</b>${GD[g]}</span></button>`).join('')}`:
+ n===2?`<p class="big">급수를 골라 주세요</p><p class="muted">대회 이력을 기준으로 골라 주세요.</p>${[...G].reverse().map(g=>`<button class="pick" data-a="g:${g}" aria-pressed="${u.g===g}">${tok(g)}<span><b>${g}</b>${GD[g]}</span></button>`).join('')}<p class="muted">급수는 나중에 바꿀 수 있고, 바꾼 날짜는 주최자에게 보여요.</p>`:
  `<p class="big">주로 어디서 치나요?</p><p class="muted">3곳까지 고를 수 있어요. 이 동네에 자리가 나면 알려 드려요. (${u.areas.length}/3)</p><div class="chips wrap">${GU.map(a=>chip('ar:'+a,a,u.areas.includes(a))).join('')}</div>`}`,B('pnext',n<3?'다음':'가입 완료'))},
 notify(){const u=me();return scr('',`<p class="big">${h(u.name)} 님,<br>자리가 나면 바로 알려 드릴까요?</p><p>${h(u.areas.join(', '))}에 <b>${u.g} 급수</b> 자리가 생기거나, 신청이 승인되면 알려 드려요.</p><p class="muted">알림 종류는 언제든 바꿀 수 있어요.</p>`,B('nskip:0','나중에','btn alt')+B('nskip:1','알림 받기'))},
 apply({id}){const p=P(id),s=mySlot(p);return scr('신청하기',`<p class="big">${when(p)}</p><p style="margin:0">${h(p.gu)} ${h(p.place)}</p><div class="slot hit row"><span><b>${rng(s.gs)}</b> 자리에 신청해요</span>${tok(me().g)}</div><label for="ms">주최자에게 한마디 (선택)</label><textarea id="ms" data-b="msg" maxlength="80" placeholder="예: 시작한 지 3개월 됐어요. 잘 부탁드려요!">${h(S.msg)}</textarea><p class="muted">승인 전에는 자유롭게 취소할 수 있어요.</p>`,B('send:'+id,'신청 보내기'))},

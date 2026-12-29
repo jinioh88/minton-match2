@@ -31,7 +31,7 @@ flowchart LR
 
 | 영역 | 선택 | 이유 |
 |---|---|---|
-| 백엔드 | Java 25, Spring Boot 4.2, JPA, Flyway | 익숙한 Spring. Java 25는 이 컴퓨터에 설치되어 있고 [Boot 4.2 지원 범위](https://docs.spring.io/spring-boot/system-requirements.html)(17~27)에 들어감 |
+| 백엔드 | Java 25, Spring Boot 4.2, JPA (`ddl-auto`로 테이블 관리) | 익숙한 Spring. Java 25는 이 컴퓨터에 설치되어 있고 [Boot 4.2 지원 범위](https://docs.spring.io/spring-boot/system-requirements.html)(17~27)에 들어감 |
 | 앱 | [Flutter 3.50](https://docs.flutter.dev/release/release-notes) | 하나의 코드로 iOS와 Android |
 | 웹 | [Next.js 16](https://nextjs.org/blog), TypeScript | 모집 글마다 다른 링크 미리보기를 서버에서 만들 수 있음 |
 | 데이터베이스 | 기존 RDS에 전용 데이터베이스와 계정 추가 | 새 비용 없음 |
@@ -97,6 +97,6 @@ flowchart LR
 ## 확인할 것
 
 - [ ] 기존 서버: 종류, 메모리와 여유량, 운영체제, 지역, 이미 실행 중인 서비스
-- [ ] 기존 RDS: 엔진과 버전(MySQL, PostgreSQL 등), 크기, 여유 공간
+- [ ] 기존 RDS: PostgreSQL 확인됨. 주 버전, 크기, 여유 공간은 확인 필요
 - [ ] 사용할 도메인
 - [ ] Vercel Hobby 약관이 이 서비스의 운영 방식에 맞는지. 확인한 문서에는 상업적 이용 조건이 나오지 않았다.
