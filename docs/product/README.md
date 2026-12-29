@@ -7,6 +7,7 @@
 - [01-brief.md](01-brief.md): 기획서 (초안)
 - [02-requirements.md](02-requirements.md): 요구사항 (확정)
 - [03-skill-levels.md](03-skill-levels.md): 급수 기준과 설명 문구 (확정)
+- [legal/](legal/README.md): 이용약관과 개인정보 처리방침 (초안)
 
 ## 먼저 정해야 할 것
 
