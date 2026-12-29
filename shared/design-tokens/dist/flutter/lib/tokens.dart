@@ -61,6 +61,7 @@ abstract final class AppSize {
   static const double input = 48;
   static const double button = 52;
   static const double grade = 34;
+  static const double pageMax = 480;
 }
 
 abstract final class AppText {

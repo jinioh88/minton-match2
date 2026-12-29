@@ -38,7 +38,7 @@ const head = 'tokens.json에서 자동으로 만든 파일. 직접 수정하지 
 let css = `/* ${head} */\n:root {\n`;
 for (const [k, v] of Object.entries(c)) css += `  --color-${kebab(k)}: ${v};\n`;
 for (const [k, g] of Object.entries(t.grade)) css += `  --grade-${k}: ${g.background};\n  --grade-${k}-text: ${g.text};\n`;
-for (const group of ['space', 'radius', 'size']) for (const [k, v] of Object.entries(t[group])) css += `  --${group}-${k}: ${v}px;\n`;
+for (const group of ['space', 'radius', 'size']) for (const [k, v] of Object.entries(t[group])) css += `  --${group}-${kebab(k)}: ${v}px;\n`;
 css += `  --font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;\n`;
 const fonts = Object.entries(t.font).filter(([k]) => k !== 'family');
 for (const [k, f] of fonts) css += `  --font-${kebab(k)}: ${f.weight} ${f.size / 16}rem/${f.lineHeight} var(--font-family);\n`;
