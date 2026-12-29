@@ -15,10 +15,10 @@ class MatchApiApplicationTests {
     private JdbcClient jdbcClient;
 
     @Test
-    @DisplayName("애플리케이션이 뜨고 PostgreSQL 18에 붙는다")
-    void connectsToPostgres() {
+    @DisplayName("애플리케이션이 뜨고 MySQL 8.4에 붙는다")
+    void connectsToMysql() {
         String version = jdbcClient.sql("select version()").query(String.class).single();
 
-        assertThat(version).startsWith("PostgreSQL 18");
+        assertThat(version).startsWith("8.4");
     }
 }

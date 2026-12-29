@@ -9,7 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
-/** 애플리케이션 전체를 띄우고 실제 PostgreSQL에 붙는 테스트. */
+/** 애플리케이션 전체를 띄우고 실제 MySQL에 붙는 테스트. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)

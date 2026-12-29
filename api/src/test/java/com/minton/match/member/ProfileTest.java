@@ -125,6 +125,62 @@ class ProfileTest {
     }
 
     @Test
+    @DisplayName("대소문자만 다른 닉네임은 같은 닉네임으로 본다")
+    void nicknameIsCaseInsensitive() {
+        Api.signUpActive(client, "kakao-2017", "Shuttle");
+        String token = Api.signUp(client, "kakao-2018").accessToken();
+
+        // MySQL의 기본 콜레이션(utf8mb4_0900_ai_ci)이 대소문자를 구분하지 않아서다.
+        // 닉네임에서는 사칭을 막아 주므로 그대로 둔다.
+        client.post()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(profile("shuttle", List.of("11680")))
+                .exchange()
+                .expectStatus()
+                .isEqualTo(org.springframework.http.HttpStatus.CONFLICT)
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("NICKNAME_DUPLICATED");
+    }
+
+    @Test
+    @DisplayName("내 닉네임의 대소문자만 바꿀 수 있다")
+    void canChangeOwnNicknameCase() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2019", "CaseChange");
+
+        // 대소문자를 구분하지 않는 콜레이션 때문에 자기 자신과 겹치면 안 된다.
+        client.patch()
+                .uri("/api/v1/members/me/profile")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("nickname", "casechange"))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.nickname")
+                .isEqualTo("casechange");
+    }
+
+    @Test
+    @DisplayName("내가 쓰는 닉네임은 쓸 수 있다고 알려준다")
+    void ownNicknameIsAvailable() {
+        Api.Json signedUp = Api.signUpActive(client, "kakao-2020", "내닉네임");
+
+        client.get()
+                .uri("/api/v1/members/nickname-availability?nickname=내닉네임")
+                .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.available")
+                .isEqualTo(true);
+    }
+
+    @Test
     @DisplayName("닉네임에 특수문자를 쓸 수 없다")
     void nicknameFormat() {
         String token = Api.signUp(client, "kakao-2006").accessToken();
@@ -236,8 +292,9 @@ class ProfileTest {
     @Test
     @DisplayName("닉네임을 쓸 수 있는지 미리 확인한다")
     void nicknameAvailability() {
-        Api.Json signedUp = Api.signUpActive(client, "kakao-2011", "이미쓰는중");
-        String token = signedUp.accessToken();
+        Api.signUpActive(client, "kakao-2011", "이미쓰는중");
+        // 남이 쓰는 닉네임인지 보는 것이므로 다른 회원으로 확인한다.
+        String token = Api.signUpActive(client, "kakao-2021", "확인하는사람").accessToken();
 
         client.get()
                 .uri("/api/v1/members/nickname-availability?nickname=아직없는이름")

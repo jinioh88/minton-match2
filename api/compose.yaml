@@ -1,16 +1,21 @@
-# 로컬 개발용 PostgreSQL. 운영 RDS와 같은 주 버전을 쓴다.
+# 로컬 개발용 MySQL. 운영 RDS와 같은 주 버전을 쓴다.
 # 여기 적힌 값은 로컬 전용이므로 비밀 값이 아니다.
 services:
-  postgres:
-    image: 'postgres:18'
+  mysql:
+    image: 'mysql:8.4.8'
     environment:
-      - 'POSTGRES_DB=minton'
-      - 'POSTGRES_USER=minton'
-      - 'POSTGRES_PASSWORD=local-only'
+      - 'MYSQL_DATABASE=minton'
+      - 'MYSQL_USER=minton'
+      - 'MYSQL_PASSWORD=local-only'
+      - 'MYSQL_ROOT_PASSWORD=local-only-root'
+    # 한글과 이모지를 저장하려면 utf8mb4가 필요하다. MySQL 8.4의 기본값과 같게 둔다.
+    command:
+      - '--character-set-server=utf8mb4'
+      - '--collation-server=utf8mb4_0900_ai_ci'
     ports:
-      - '5436:5432'
+      - '3306:3306'
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U minton -d minton']
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u minton -plocal-only']
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 20

@@ -42,7 +42,7 @@ public class MemberService {
         if (member.status() == MemberStatus.ACTIVE) {
             throw new BusinessException(MemberErrorCode.PROFILE_ALREADY_COMPLETED);
         }
-        checkNickname(command.nickname());
+        checkNickname(command.nickname(), memberId);
 
         member.completeProfile(
                 command.nickname(),
@@ -61,7 +61,7 @@ public class MemberService {
         Member member = get(memberId);
 
         if (command.nickname() != null && !command.nickname().equals(member.nickname())) {
-            checkNickname(command.nickname());
+            checkNickname(command.nickname(), memberId);
             member.changeNickname(command.nickname());
         }
         if (command.gender() != null) {
@@ -85,21 +85,26 @@ public class MemberService {
         return flush(member);
     }
 
+    /**
+     * 닉네임을 쓸 수 있는지.
+     *
+     * <p>지금 자기가 쓰는 닉네임은 쓸 수 있는 것으로 본다. 대소문자만 바꾸는 경우가 있다.
+     */
     @Transactional(readOnly = true)
-    public NicknameAvailability checkAvailability(String nickname) {
+    public NicknameAvailability checkAvailability(String nickname, Long memberId) {
         if (!nicknamePolicy.isValid(nickname)) {
             return NicknameAvailability.INVALID_FORMAT;
         }
-        return memberRepository.existsByNickname(nickname)
+        return memberRepository.existsByNicknameAndIdNot(nickname, memberId)
                 ? NicknameAvailability.DUPLICATED
                 : NicknameAvailability.AVAILABLE;
     }
 
-    private void checkNickname(String nickname) {
+    private void checkNickname(String nickname, Long memberId) {
         if (!nicknamePolicy.isValid(nickname)) {
             throw new BusinessException(CommonErrorCode.INVALID_REQUEST, "닉네임 형식이 맞지 않음");
         }
-        if (memberRepository.existsByNickname(nickname)) {
+        if (memberRepository.existsByNicknameAndIdNot(nickname, memberId)) {
             throw new BusinessException(MemberErrorCode.NICKNAME_DUPLICATED);
         }
     }

@@ -90,7 +90,7 @@ public class MemberController {
     @GetMapping("/nickname-availability")
     public NicknameAvailabilityResponse nicknameAvailability(
             @RequestParam @NotBlank(message = "닉네임을 적어 주세요") String nickname) {
-        return NicknameAvailabilityResponse.from(memberService.checkAvailability(nickname));
+        return NicknameAvailabilityResponse.from(memberService.checkAvailability(nickname, CurrentMember.id()));
     }
 
     private MyProfileResponse toResponse(Member member, Long memberId) {
