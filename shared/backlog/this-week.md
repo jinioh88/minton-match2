@@ -16,7 +16,7 @@ web은 이번 주에 뼈대, 디자인 값 적용, Vercel 연결까지 한다.
 ## 사용자가 준비할 것
 
 - [x] 카카오 개발자 앱 등록 (2026-12-29. 앱 이름 `민턴트립`, 앱 ID 1716564. 카카오 로그인 켬, iOS와 Android 플랫폼 등록. Android 키 해시는 개발용이라 출시 전에 배포용을 추가해야 함)
-- [x] 기존 RDS의 종류 확인: PostgreSQL
-- [ ] RDS의 PostgreSQL 주 버전 확인. 로컬과 테스트를 같은 버전으로 맞춘다
+- [x] 기존 RDS의 종류 확인: MySQL (2026-12-29에 PostgreSQL에서 바로잡음)
+- [x] RDS의 버전 확인: MySQL 8.4.8. 로컬과 테스트를 같은 버전으로 맞춘다
 - [x] Xcode 26.3과 Android Studio 설치. 시뮬레이터와 에뮬레이터 실행 확인 (2026-12-25)
-- [ ] Vercel 계정과 GitHub 저장소 연결
+- [x] Vercel 계정과 GitHub 저장소 연결
