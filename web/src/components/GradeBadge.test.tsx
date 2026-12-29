@@ -8,8 +8,14 @@ test("초심은 `초`로 보이고 `초심`으로 읽힌다", () => {
   expect(screen.getByRole("img", { name: "초심" })).toHaveTextContent(/^초$/);
 });
 
-test("나머지 급수는 글자 그대로 보인다", () => {
-  render(<GradeBadge grade="b" />);
+test.each([
+  ["d", "D"],
+  ["c", "C"],
+  ["b", "B"],
+  ["a", "A"],
+  ["s", "S"],
+] as const)("급수 %s는 글자 그대로 %s로 보인다", (grade, label) => {
+  render(<GradeBadge grade={grade} />);
 
-  expect(screen.getByRole("img", { name: "B" })).toHaveTextContent(/^B$/);
+  expect(screen.getByRole("img", { name: label }).textContent).toBe(label);
 });

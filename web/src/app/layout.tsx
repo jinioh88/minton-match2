@@ -4,7 +4,7 @@ import "../../../shared/design-tokens/dist/tokens.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "minton-match",
+  title: "민턴트립",
   description: "배드민턴 매칭 서비스",
 };
 

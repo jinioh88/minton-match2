@@ -33,3 +33,8 @@
   background: var(--grade-a);
   color: var(--grade-a-text);
 }
+
+.s {
+  background: var(--grade-s);
+  color: var(--grade-s-text);
+}

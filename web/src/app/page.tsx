@@ -23,7 +23,7 @@ const COLORS = [
   "focus",
   "scrim",
 ];
-const GRADES: Grade[] = ["a", "b", "c", "d", "beginner"];
+const GRADES: Grade[] = ["s", "a", "b", "c", "d", "beginner"];
 const FONTS = [
   "display",
   "title",

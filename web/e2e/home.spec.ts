@@ -22,6 +22,10 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
+test("브라우저 제목에 서비스 이름이 보인다", async ({ page }) => {
+  await expect(page).toHaveTitle("민턴트립");
+});
+
 test("화면의 색상, 글꼴, 간격이 tokens.css와 같다", async ({ page }) => {
   const shown = await page.locator("[data-token]").evaluateAll((elements) =>
     elements.map((element) => {
@@ -57,6 +61,27 @@ test("화면의 색상, 글꼴, 간격이 tokens.css와 같다", async ({ page }
       expect(item.fontWeight, item.token).toBe(weight);
       expect(item.fontSize, item.token).toBeCloseTo(Number(rem) * 16, 2);
     }
+  }
+});
+
+test("급수의 색이 tokens.css와 같다", async ({ page }) => {
+  const labels = { s: "S", a: "A", b: "B", c: "C", d: "D", beginner: "초심" };
+
+  // tokens.css에 급수가 늘거나 줄면 화면도 맞추도록 확인한다.
+  const tokenGrades = [...tokens.keys()]
+    .map((name) => name.match(/^--grade-(\w+)$/)?.[1])
+    .filter((grade) => grade !== undefined);
+  expect(tokenGrades.toSorted()).toEqual(Object.keys(labels).toSorted());
+
+  for (const [grade, label] of Object.entries(labels)) {
+    const badge = page.getByRole("img", { name: label, exact: true });
+    const background = hexToRgb(tokens.get(`--grade-${grade}`)!);
+    const text = hexToRgb(tokens.get(`--grade-${grade}-text`)!);
+    await expect(badge).toHaveCSS(
+      "background-color",
+      `rgb(${background.r}, ${background.g}, ${background.b})`,
+    );
+    await expect(badge).toHaveCSS("color", `rgb(${text.r}, ${text.g}, ${text.b})`);
   }
 });
 
