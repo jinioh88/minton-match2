@@ -1,9 +1,15 @@
 package com.minton.match.meetup.error;
 
 import com.minton.match.common.error.ErrorCode;
+import com.minton.match.meetup.service.MeetupPolicy;
 import org.springframework.http.HttpStatus;
 
-/** 모집 글에서 쓰는 오류 코드 (S03~S06). */
+/**
+ * 모집 글에서 쓰는 오류 코드 (S03~S06).
+ *
+ * <p>안내 문구에 숫자가 들어가는 것은 {@link MeetupPolicy}의 한도에서 만든다. 문구에 숫자를 따로 적으면 한도를 바꿀 때 안내가
+ * 거짓말이 된다.
+ */
 public enum MeetupErrorCode implements ErrorCode {
 
     MEETUP_NOT_FOUND("모집 글을 찾을 수 없어요", HttpStatus.NOT_FOUND),
@@ -16,7 +22,8 @@ public enum MeetupErrorCode implements ErrorCode {
     INVALID_CURSOR("목록을 처음부터 다시 불러와 주세요", HttpStatus.BAD_REQUEST),
     DATE_RANGE_TOO_WIDE("한 번에 볼 수 있는 기간을 넘었어요", HttpStatus.BAD_REQUEST),
     LOGIN_REQUIRED_FILTER("내 급수로 찾으려면 급수를 먼저 입력해 주세요", HttpStatus.BAD_REQUEST),
-    MEETUP_LIMIT_EXCEEDED("모집 중인 글이 너무 많아요", HttpStatus.CONFLICT),
+    MEETUP_LIMIT_EXCEEDED(
+            "모집 중인 글은 " + MeetupPolicy.MAX_OPEN_MEETUPS + "개까지 올릴 수 있어요", HttpStatus.CONFLICT),
     MEETUP_DUPLICATED("같은 시각, 같은 장소에 올린 글이 이미 있어요", HttpStatus.CONFLICT);
 
     private final String message;

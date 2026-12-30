@@ -2,6 +2,7 @@ package com.minton.match.meetup;
 
 import static com.minton.match.support.Api.bearer;
 
+import com.minton.match.meetup.service.MeetupPolicy;
 import com.minton.match.support.Api;
 import com.minton.match.support.IntegrationTest;
 import java.util.List;
@@ -449,6 +450,9 @@ class MeetupCreateTest {
                 .expectBody()
                 .jsonPath("$.code")
                 .isEqualTo("MEETUP_LIMIT_EXCEEDED")
+                // 앱은 이 문구를 그대로 보여준다. 몇 개까지인지 알 수 있어야 한다
+                .jsonPath("$.message")
+                .isEqualTo("모집 중인 글은 " + MeetupPolicy.MAX_OPEN_MEETUPS + "개까지 올릴 수 있어요")
                 .jsonPath("$.meetupId")
                 .doesNotExist();
     }

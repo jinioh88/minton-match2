@@ -30,3 +30,5 @@
 | 2026-12-30 | `GET /api/v1/meetups` | **자리표(`cursor`)는 받을 때와 같은 조건에서만 쓸 수 있다.** 로그인 상태나 `onlyForMe`가 바뀐 뒤 쓰면 `400 INVALID_CURSOR`다. 전에는 로그인 뒤에 쓰면 `500`, 반대 방향은 `200`이지만 글을 건너뛸 수 있었다. 받으면 `cursor` 없이 처음부터 다시 부른다 | **바뀜** | app, web | 공통 세션 |
 | 2026-12-30 | 값을 받는 모든 API | **형식이 맞지 않는 값에 `500`이 아니라 `400 INVALID_REQUEST`가 나간다.** 예: `dateFrom=2026-13-01`, `skillLevels=Z`, `/meetups/abc`, `slots`·`reservedMembers`·`matchTypes` 목록 안의 `null` | 고침 | app, web | 공통 세션 |
 | 2026-12-30 | `GET /api/v1/meetups` | 손으로 만든 자리표에 아주 큰 시각이 들어오면 `500`이던 것을 고쳤다. 데이터베이스의 `DATETIME` 범위를 넘는 값이 조회까지 내려갔다. 이제 `400 INVALID_CURSOR`다 | 고침 | app, web | 공통 세션 |
+| 2026-12-30 | `POST /api/v1/meetups` 409 | `MEETUP_LIMIT_EXCEEDED`의 안내 문구를 `모집 중인 글이 너무 많아요` → **`모집 중인 글은 10개까지 올릴 수 있어요`**로 바꿨다. 앱이 서버 문구를 그대로 보여주는데 몇 개까지인지 알 수 없었다. 코드와 상태(409), 10개 제한은 그대로다 | 문구만 바뀜 | app, web | 공통 세션 |
+

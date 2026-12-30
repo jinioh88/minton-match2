@@ -534,7 +534,7 @@ paths:
                 너무많음:
                   value:
                     code: MEETUP_LIMIT_EXCEEDED
-                    message: 모집 중인 글이 너무 많아요
+                    message: 모집 중인 글은 10개까지 올릴 수 있어요
 
     get:
       tags: [meetup]
