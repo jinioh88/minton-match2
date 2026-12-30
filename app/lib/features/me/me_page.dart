@@ -40,7 +40,7 @@ class _MyProfileState extends ConsumerState<_MyProfile> {
     final confirmed = await showConfirmSheet(
       context,
       title: '로그아웃할까요?',
-      message: '다른 기기에서도 로그아웃돼요.',
+      message: '다른 기기에서도 30분 안에 로그아웃돼요.',
       confirmLabel: '로그아웃하기',
     );
     if (!confirmed || !mounted) return;

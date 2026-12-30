@@ -68,7 +68,7 @@ void main() {
       handlers: {_logout: FakeApi.reply(204)},
     );
     await tapText(tester, '로그아웃');
-    expect(find.text('다른 기기에서도 로그아웃돼요.'), findsOneWidget);
+    expect(find.text('다른 기기에서도 30분 안에 로그아웃돼요.'), findsOneWidget);
     await tapText(tester, '그대로 두기');
     expect(app.api.of(_logout), isEmpty);
 
