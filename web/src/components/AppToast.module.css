@@ -1,0 +1,16 @@
+.slot {
+  position: absolute;
+  right: var(--space-xl);
+  bottom: 100%;
+  left: var(--space-xl);
+  padding-bottom: var(--space-sm);
+  pointer-events: none;
+}
+
+.toast {
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-text);
+  color: var(--color-text-on-dark);
+  font: var(--font-body-small);
+}

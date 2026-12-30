@@ -1,0 +1,26 @@
+.tag {
+  display: inline-block;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  font: var(--font-caption);
+}
+
+.basic {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.mine {
+  background: var(--color-highlight);
+  color: var(--color-text);
+}
+
+.done {
+  background: var(--color-brand);
+  color: var(--color-text-on-brand);
+}
+
+.negative {
+  background: var(--color-danger-subtle);
+  color: var(--color-danger);
+}

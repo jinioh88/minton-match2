@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useId, useRef } from "react";
+import { addLayer } from "@/lib/history-layers";
+import { AppButton } from "./AppButton";
+import styles from "./AppBottomSheet.module.css";
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+};
+
+/** 아래에서 올라오는 창. 바깥을 누르거나 Esc를 누르거나 뒤로 가면 닫힌다. */
+export function AppBottomSheet({ open, onClose, title, children, footer }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef(onClose);
+  const titleId = useId();
+
+  useEffect(() => {
+    close.current = onClose;
+  });
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!open || !element) return;
+    element.showModal();
+    const removeLayer = addLayer(() => close.current());
+    return () => {
+      // 닫으면 브라우저가 창을 열기 전의 자리로 초점을 돌려준다.
+      element.close();
+      removeLayer();
+    };
+  }, [open]);
+
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.sheet}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        // 창 안쪽은 .content가 모두 덮으므로 dialog 자신을 누른 것은 바깥을 누른 것이다.
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      {open && (
+        <div className={styles.content}>
+          <h2 id={titleId} className={styles.title}>
+            {title}
+          </h2>
+          <div className={styles.body}>{children}</div>
+          {footer && <div className={styles.footer}>{footer}</div>}
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+/** 되돌릴 수 없는 일을 확인받는다. */
+export function ConfirmSheet({
+  open,
+  onClose,
+  title,
+  children,
+  confirmLabel,
+  onConfirm,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  confirmLabel: string;
+  onConfirm: () => void;
+}) {
+  return (
+    <AppBottomSheet
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <AppButton kind="secondary" onClick={onClose}>
+            그대로 두기
+          </AppButton>
+          <AppButton kind="danger" onClick={onConfirm}>
+            {confirmLabel}
+          </AppButton>
+        </>
+      }
+    >
+      {children}
+    </AppBottomSheet>
+  );
+}

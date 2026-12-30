@@ -1,0 +1,21 @@
+.row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: var(--size-touch);
+  font: var(--font-body);
+  cursor: pointer;
+}
+
+.strong {
+  font: var(--font-section);
+}
+
+.box {
+  flex: none;
+  width: var(--space-xl);
+  height: var(--space-xl);
+  margin: 0;
+  accent-color: var(--color-brand-strong);
+}

@@ -1,0 +1,76 @@
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.line > span {
+  display: inline-flex;
+}
+
+.line > .counted {
+  align-items: center;
+  gap: var(--space-xs);
+  margin-right: var(--space-sm);
+  font: var(--font-button);
+}
+
+.vacancy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-grade);
+  height: var(--size-grade);
+  border: 2px dashed var(--color-control);
+  border-radius: var(--radius-full);
+  background: var(--color-background);
+  color: var(--color-control);
+  font: var(--font-button);
+}
+
+.slots {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-xxl);
+}
+
+.group {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.display {
+  font: var(--font-display);
+}
+
+.cardTitle {
+  font: var(--font-card-title);
+}
+
+.section {
+  font: var(--font-section);
+}
+
+.note {
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.description {
+  white-space: pre-wrap;
+}

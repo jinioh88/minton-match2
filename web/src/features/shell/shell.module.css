@@ -1,0 +1,46 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  max-width: var(--size-page-max);
+  min-height: 100dvh;
+  margin-inline: auto;
+}
+
+/* 넓은 화면에서는 가운데 있는 화면의 가장자리를 알 수 있게 한다. */
+@media (min-width: 600px) {
+  .frame {
+    border-inline: 1px solid var(--color-divider);
+  }
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--color-divider);
+}
+
+.tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-xs);
+  min-height: var(--size-button);
+  padding: var(--space-sm) 0;
+  color: var(--color-text-secondary);
+  font: var(--font-caption);
+  text-decoration: none;
+}
+
+.tab[aria-current] {
+  color: var(--color-brand-strong);
+}
+
+.tab svg {
+  width: var(--space-xxl);
+  height: var(--space-xxl);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

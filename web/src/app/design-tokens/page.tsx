@@ -1,7 +1,7 @@
 import { GradeBadge, type Grade } from "@/components/GradeBadge";
 import styles from "./page.module.css";
 
-// 디자인 값이 제대로 적용되는지 보는 임시 화면. 실제 첫 화면이 정해지면 바꾼다.
+// 디자인 값이 제대로 적용되는지 보는 개발용 화면.
 
 const COLORS = [
   "brand",
@@ -38,7 +38,7 @@ const FONTS = [
 ];
 const SPACES = ["xs", "sm", "md", "lg", "xl", "xxl", "xxxl"];
 
-export default function Home() {
+export default function DesignTokensPage() {
   return (
     <main className={styles.page}>
       <header>

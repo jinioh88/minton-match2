@@ -1,0 +1,42 @@
+.sheet {
+  width: 100%;
+  max-width: var(--size-page-max);
+  max-height: 90dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.sheet::backdrop {
+  background: var(--color-scrim);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  padding: var(--space-xxl) 0 calc(var(--space-lg) + env(safe-area-inset-bottom));
+}
+
+.title,
+.body,
+.footer {
+  padding-inline: var(--space-xl);
+}
+
+.title {
+  font: var(--font-title);
+}
+
+.body {
+  overflow-y: auto;
+  padding-block: var(--space-md) var(--space-lg);
+}
+
+.footer {
+  display: flex;
+  gap: var(--space-sm);
+}

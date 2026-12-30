@@ -1,0 +1,70 @@
+.stack {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.display {
+  font: var(--font-display);
+}
+
+.intro {
+  padding-top: var(--space-xxxl);
+}
+
+.note {
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.center {
+  text-align: center;
+}
+
+.terms {
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-divider);
+}
+
+.term {
+  display: flex;
+  align-items: center;
+}
+
+.document {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--size-touch);
+  min-height: var(--size-touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-brand-strong);
+  font: var(--font-body-small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/*
+ * 카카오 디자인 가이드를 따르는 버튼이라 우리 디자인 값의 색을 쓰지 않는다.
+ * https://developers.kakao.com/docs/ko/kakaologin/design-guide
+ */
+.kakao {
+  display: grid;
+  grid-template-columns: var(--space-xxl) 1fr var(--space-xxl);
+  align-items: center;
+  min-height: var(--size-button);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: 12px;
+  background: #fee500;
+  color: rgb(0 0 0 / 85%);
+  font: var(--font-button);
+  text-align: center;
+  text-decoration: none;
+}
+
+.kakao svg {
+  width: var(--space-xxl);
+  height: var(--space-xxl);
+  fill: #000;
+}

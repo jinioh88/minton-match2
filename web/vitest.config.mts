@@ -4,7 +4,12 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  resolve: { alias: { "@": path.join(import.meta.dirname, "src") } },
+  resolve: {
+    alias: {
+      "@": path.join(import.meta.dirname, "src"),
+      "server-only": path.join(import.meta.dirname, "src/test/server-only.ts"),
+    },
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],

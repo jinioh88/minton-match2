@@ -19,7 +19,7 @@ function hexToRgb(hex: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/design-tokens");
 });
 
 test("브라우저 제목에 서비스 이름이 보인다", async ({ page }) => {
