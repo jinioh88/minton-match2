@@ -23,7 +23,7 @@ export default defineConfig({
       reuseExistingServer,
     },
     {
-      command: "node e2e/fake-meetups.mjs",
+      command: "node e2e/api-proxy.mjs",
       url: "http://localhost:18082",
       reuseExistingServer,
     },

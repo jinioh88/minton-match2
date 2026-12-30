@@ -13,13 +13,12 @@ import { withFrom } from "@/lib/safe-path";
 import styles from "./auth.module.css";
 import { useSession } from "./session";
 
-type Props = { from: string; termsUrl: string; privacyUrl: string };
+type Props = { from: string };
 
 /** 약관 동의(A04). */
-export function TermsPage(props: Props) {
+export function TermsPage({ from }: Props) {
   const router = useRouter();
   const { session, reload } = useSession();
-  const { from } = props;
   const { status } = session;
 
   useEffect(() => {
@@ -29,7 +28,7 @@ export function TermsPage(props: Props) {
   }, [status, from, router]);
 
   // 스크립트가 준비되기 전에 체크하면 풀리므로, 로그인 상태를 확인한 뒤에 보여준다.
-  if (status === "guest") return <TermsForm {...props} />;
+  if (status === "guest") return <TermsForm from={from} />;
   return (
     <PageLayout title="약관 동의">
       {session.status === "error" ? <LoadError message={session.message} onRetry={reload} /> : <Loading />}
@@ -37,7 +36,7 @@ export function TermsPage(props: Props) {
   );
 }
 
-function TermsForm({ from, termsUrl, privacyUrl }: Props) {
+function TermsForm({ from }: Props) {
   const router = useRouter();
   const { reload } = useSession();
   const [age, setAge] = useState(false);
@@ -112,14 +111,14 @@ function TermsForm({ from, termsUrl, privacyUrl }: Props) {
           <AppCheckbox checked={terms} onChange={setTerms}>
             이용약관에 동의해요
           </AppCheckbox>
-          <DocumentLink title="이용약관" label="보기" url={termsUrl} />
+          <DocumentLink title="이용약관" label="보기" href="/terms" />
         </div>
       </div>
       <div className={styles.terms}>
         <p className={styles.note}>
           개인정보를 어떻게 다루는지는 개인정보 처리방침에서 볼 수 있어요.
         </p>
-        <DocumentLink title="개인정보 처리방침" label="개인정보 처리방침 보기" url={privacyUrl} />
+        <DocumentLink title="개인정보 처리방침" label="개인정보 처리방침 보기" href="/privacy" />
       </div>
 
       <AppBottomSheet
@@ -134,35 +133,17 @@ function TermsForm({ from, termsUrl, privacyUrl }: Props) {
   );
 }
 
-/** 문서를 새 탭에서 연다. 주소가 아직 없으면 준비 중이라고 알린다. */
-function DocumentLink({ title, label, url }: { title: string; label: string; url: string }) {
-  const [open, setOpen] = useState(false);
-  const name = `${title} 보기`;
-  if (url) {
-    return (
-      <a className={styles.document} href={url} target="_blank" rel="noopener" aria-label={name}>
-        {label}
-      </a>
-    );
-  }
+/** 문서를 새 탭에서 연다. 적던 내용이 이 화면에 남아 있게 한다. */
+function DocumentLink({ title, label, href }: { title: string; label: string; href: string }) {
   return (
-    <>
-      <button
-        type="button"
-        className={styles.document}
-        aria-label={name}
-        onClick={() => setOpen(true)}
-      >
-        {label}
-      </button>
-      <AppBottomSheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={title}
-        footer={<AppButton onClick={() => setOpen(false)}>확인했어요</AppButton>}
-      >
-        <p>문서를 준비 중이에요</p>
-      </AppBottomSheet>
-    </>
+    <a
+      className={styles.document}
+      href={href}
+      target="_blank"
+      rel="noopener"
+      aria-label={`${title} 보기`}
+    >
+      {label}
+    </a>
   );
 }

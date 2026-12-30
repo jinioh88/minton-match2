@@ -15,9 +15,6 @@ export function config() {
       clientSecret: env.KAKAO_CLIENT_SECRET || "",
       redirectUri: `${siteUrl}/api/auth/kakao/callback`,
     },
-    /** 약관 문서의 주소. W07이 생기기 전에는 비어 있다. */
-    termsUrl: env.TERMS_URL || "",
-    privacyUrl: env.PRIVACY_URL || "",
     /** 동의받는 이용약관의 시행일. 기본값은 개발용이다. */
     termsVersion: env.TERMS_VERSION || "2026-12-01",
   };

@@ -45,9 +45,16 @@ test("약관은 두 가지를 확인해야 넘어가고, 가입 시간이 지나
   await expect(page.getByText("모두 확인하면 다음으로 갈 수 있어요")).toBeVisible();
   await expectPath(page, "/signup/terms?from=%2Fchat");
 
-  await page.getByRole("button", { name: "이용약관 보기" }).click();
-  await expect(page.getByRole("dialog")).toContainText("문서를 준비 중이에요");
-  await page.getByRole("button", { name: "확인했어요", exact: true }).click();
+  // 문서는 새 탭에서 열리고, 돌아오면 체크한 내용이 남아 있다.
+  for (const title of ["이용약관", "개인정보 처리방침"]) {
+    const opened = page.waitForEvent("popup");
+    await page.getByRole("link", { name: `${title} 보기` }).click();
+    const document = await opened;
+    await expect(document.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+    await document.close();
+  }
+  await expect(page.getByLabel("만 14세 이상이에요")).toBeChecked();
+  await expect(page.getByLabel("이용약관에 동의해요")).not.toBeChecked();
 
   await context.clearCookies({ name: "signup_token" });
   await agreeToTerms(page);
