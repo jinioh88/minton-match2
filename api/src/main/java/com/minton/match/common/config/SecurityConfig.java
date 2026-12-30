@@ -57,6 +57,13 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(PUBLIC)
                         .permitAll()
+                        // 모집 글 조회는 비회원도 된다. 경로만 넣으면 글 올리기(POST)까지 열리므로 메서드까지 지정한다.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/meetups",
+                                "/api/v1/meetups/calendar",
+                                "/api/v1/meetups/{meetupId}")
+                        .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/members/me/profile")
                         .hasAnyRole("SIGNUP", "MEMBER")
                         .requestMatchers(SIGNUP_ALLOWED)
@@ -66,8 +73,11 @@ public class SecurityConfig {
                         .hasRole("MEMBER")
                         .anyRequest()
                         .hasRole("MEMBER"))
-                .oauth2ResourceServer(oauth2 ->
-                        oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(
+                                jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                        // 토큰이 올바르지 않을 때도 우리 오류 형식으로 답한다. 기본 동작은 본문 없이 401만 내보낸다.
+                        .authenticationEntryPoint((request, response, exception) ->
+                                errorWriter.write(response, AuthErrorCode.UNAUTHORIZED)))
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint((request, response, exception) ->
                                 errorWriter.write(response, AuthErrorCode.UNAUTHORIZED))

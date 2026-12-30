@@ -470,13 +470,15 @@ class ProfileTest {
 
         assertThat(newToken).isNotEqualTo(oldToken);
 
-        // 새 토큰은 ACTIVE 권한이라 403이 아니라 404(없는 주소)가 나온다
-        client.get()
-                .uri("/api/v1/meetups")
+        // 새 토큰은 ACTIVE 권한이라, 가입을 마친 회원만 쓸 수 있는 프로필 수정이 403이 아니라 200이다
+        client.patch()
+                .uri("/api/v1/members/me/profile")
                 .headers(headers -> bearer(headers, newToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("skillLevel", "C"))
                 .exchange()
                 .expectStatus()
-                .isNotFound();
+                .isOk();
     }
 
     @Test

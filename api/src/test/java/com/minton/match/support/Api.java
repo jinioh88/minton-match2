@@ -58,6 +58,12 @@ public final class Api {
      * 들어 있어 그대로 쓰면 안 된다.
      */
     public static Json signUpActive(RestTestClient client, String providerUserId, String nickname) {
+        return signUpActive(client, providerUserId, nickname, "MALE", "D");
+    }
+
+    /** 성별과 급수를 정해 가입까지 마친 회원을 만든다. 모집 글의 성별 조건과 내 자리 표시를 볼 때 쓴다. */
+    public static Json signUpActive(
+            RestTestClient client, String providerUserId, String nickname, String gender, String skillLevel) {
         Json signedUp = signUp(client, providerUserId);
         Json completed = Json.of(client.post()
                 .uri("/api/v1/members/me/profile")
@@ -65,8 +71,8 @@ public final class Api {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of(
                         "nickname", nickname,
-                        "gender", "MALE",
-                        "skillLevel", "D",
+                        "gender", gender,
+                        "skillLevel", skillLevel,
                         "areaCodes", List.of("11680")))
                 .exchange()
                 .expectStatus()

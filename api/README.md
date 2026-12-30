@@ -1,6 +1,6 @@
 # api (match-api)
 
-minton-match 백엔드. 앱과 웹이 함께 쓰는 API다.
+민턴트립 백엔드. 앱과 웹이 함께 쓰는 API다.
 
 | 항목 | 값 |
 |---|---|
@@ -145,6 +145,19 @@ Testcontainers가 MySQL 8.4 컨테이너를 띄운다. 처음 한 번은 이미�
 
 H2는 쓰지 않는다. 정원 초과 방지가 행 잠금에 기대고 있어, 잠금 동작이 다른 H2로는 결과를 믿을 수 없다.
 
+## 확인 스크립트
+
+자동 테스트로는 확인할 수 없는 것(실제 카카오 토큰이 필요한 흐름)을 직접 확인한다.
+서버를 `KAKAO_APP_ID`와 함께 띄워 두고 실행한다. 토큰은
+[카카오 REST API 테스트 도구](https://developers.kakao.com/docs/latest/ko/tool/rest-api-test)에서 받는다.
+
+```bash
+./scripts/kakao-signup-check.sh <카카오 액세스 토큰>   # 가입, 로그인, 토큰 재발급, 로그아웃 (S01)
+./scripts/meetup-check.sh <카카오 액세스 토큰>         # 모집 글 올리기, 찾기, 상세 (S03~S06)
+```
+
+서버 주소를 두 번째 인자로 넘길 수 있다. 토큰은 저장소에도 문서에도 남기지 않는다.
+
 ## 폴더
 
 ```
@@ -169,12 +182,16 @@ src/main/java/com/minton/match/
 ```json
 {
   "code": "INVALID_REQUEST",
-  "message": "요청 값이 올바르지 않습니다.",
-  "fields": [{ "field": "nickname", "message": "비어 있을 수 없습니다" }]
+  "message": "입력한 내용을 다시 확인해 주세요",
+  "fields": [{ "field": "areaCodes", "message": "동네는 3곳까지 고를 수 있어요" }]
 }
 ```
 
 `fields`는 입력 값이 잘못됐을 때만 들어간다. 기능별 코드는 해당 패키지에서 `ErrorCode`를 구현해 추가한다.
+문구는 디자인 시스템의 기준(`~해요`체, 마침표 없음)을 따른다. 화면에 그대로 보여줄 수 있어야 한다.
+
+딱 한 곳, 모집 글을 올리다 나는 `409 MEETUP_DUPLICATED`만 `meetupId`를 더해 내보낸다. 앱이 먼저 올라간
+글의 상세로 보낼 수 있어야 하기 때문이다(D35). 모든 오류가 쓰는 형식에 칸을 더하지는 않는다.
 
 ## 문서
 

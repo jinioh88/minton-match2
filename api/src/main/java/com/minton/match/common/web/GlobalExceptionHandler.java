@@ -15,6 +15,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** 모든 오류를 {@link ApiErrorResponse} 형식으로 바꾼다. */
@@ -55,6 +56,23 @@ public class GlobalExceptionHandler {
                         errorCode.code(),
                         errorCode.message(),
                         List.of(new ApiErrorResponse.FieldError(e.getParameterName(), "꼭 보내야 해요"))));
+    }
+
+    /**
+     * 쿼리 파라미터나 주소의 값을 타입으로 바꾸지 못했을 때.
+     *
+     * <p>예: {@code dateFrom=2026-13-01}, {@code skillLevels=Z}, {@code /meetups/abc}. 이용자가 보낸 값이
+     * 잘못된 것이므로 서버 오류가 아니라 `400`이다.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        log.info("값을 읽지 못함: {}={}", e.getName(), e.getValue());
+        ErrorCode errorCode = CommonErrorCode.INVALID_REQUEST;
+        return ResponseEntity.status(errorCode.status())
+                .body(new ApiErrorResponse(
+                        errorCode.code(),
+                        errorCode.message(),
+                        List.of(new ApiErrorResponse.FieldError(e.getName(), "값을 다시 확인해 주세요"))));
     }
 
     /** 쿼리 파라미터 값이 규칙에 맞지 않을 때. */

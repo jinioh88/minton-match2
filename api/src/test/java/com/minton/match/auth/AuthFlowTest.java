@@ -426,9 +426,12 @@ class AuthFlowTest {
     void profileRequiredMemberIsLimited() {
         Api.Json signedUp = Api.signUp(client, "kakao-1009");
 
-        client.get()
+        // 모집 글 조회는 비회원도 되므로, 회원만 쓸 수 있는 주소로 확인한다
+        client.post()
                 .uri("/api/v1/meetups")
                 .headers(headers -> bearer(headers, signedUp.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("type", "PERSONAL"))
                 .exchange()
                 .expectStatus()
                 .isForbidden()

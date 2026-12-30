@@ -200,7 +200,7 @@ public class MemberService {
         List<Area> areas = new ArrayList<>(codes.size());
         for (String code : codes) {
             areas.add(Area.findByCode(code)
-                    .orElseThrow(() -> new BusinessException(MemberErrorCode.AREA_NOT_FOUND, code)));
+                    .orElseThrow(() -> new BusinessException(CommonErrorCode.AREA_NOT_FOUND, code)));
         }
         return areas;
     }

@@ -1,0 +1,259 @@
+package com.minton.match.meetup.service;
+
+import com.minton.match.common.domain.SkillLevel;
+import com.minton.match.common.error.BusinessException;
+import com.minton.match.common.error.CommonErrorCode;
+import com.minton.match.common.reference.Area;
+import com.minton.match.common.support.Kst;
+import com.minton.match.meetup.domain.GenderCondition;
+import com.minton.match.meetup.domain.MatchType;
+import com.minton.match.meetup.domain.Meetup;
+import com.minton.match.meetup.domain.MeetupStatus;
+import com.minton.match.meetup.error.MeetupDuplicatedException;
+import com.minton.match.meetup.error.MeetupErrorCode;
+import com.minton.match.meetup.repository.MeetupRepository;
+import com.minton.match.meetup.repository.MeetupSearchRepository;
+import com.minton.match.member.domain.Member;
+import com.minton.match.member.error.MemberErrorCode;
+import com.minton.match.member.repository.MemberRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 모집 글 올리기, 찾기, 상세 (S03~S06). */
+@Service
+public class MeetupService {
+
+    private final MeetupRepository meetupRepository;
+    private final MeetupSearchRepository meetupSearchRepository;
+    private final MemberRepository memberRepository;
+    private final MeetupPolicy policy;
+    private final Clock clock;
+
+    public MeetupService(
+            MeetupRepository meetupRepository,
+            MeetupSearchRepository meetupSearchRepository,
+            MemberRepository memberRepository,
+            MeetupPolicy policy,
+            Clock clock) {
+        this.meetupRepository = meetupRepository;
+        this.meetupSearchRepository = meetupSearchRepository;
+        this.memberRepository = memberRepository;
+        this.policy = policy;
+        this.clock = clock;
+    }
+
+    /**
+     * 모집 글을 올린다 (S03).
+     *
+     * <p>잠금 경합이 날 수 있으므로 <b>트랜잭션 바깥의 {@code ConcurrencyRetry}를 거쳐 불러야 한다.</b>
+     */
+    @Transactional
+    public Meetup create(Long memberId, MeetupCreateCommand command) {
+        Instant now = clock.instant();
+        policy.checkSchedule(command.startAt(), command.endAt(), now);
+        Area area = findArea(command.areaCode());
+        // 같은 글인지 보는 값과 저장하는 값은 반드시 같아야 한다. 다르면 끝에 공백 하나로 중복 막기가 뚫린다(D35)
+        String placeName = policy.checkPlaceName(command.placeName());
+
+        // 글 수 제한과 같은 글 확인은 회원 행을 잠근 뒤에 해야 동시 요청에서도 지켜진다(D30, D35).
+        Member host = memberRepository
+                .findByIdForUpdate(memberId)
+                .orElseThrow(() -> new BusinessException(MemberErrorCode.MEMBER_NOT_FOUND));
+
+        meetupRepository
+                .findFirstByHostIdAndStatusAndStartAtAndAreaAndPlaceName(
+                        memberId, MeetupStatus.OPEN, command.startAt(), area, placeName)
+                .ifPresent(existing -> {
+                    throw new MeetupDuplicatedException(existing.id());
+                });
+        if (meetupRepository.countByHostIdAndStatus(memberId, MeetupStatus.OPEN) >= MeetupPolicy.MAX_OPEN_MEETUPS) {
+            throw new BusinessException(MeetupErrorCode.MEETUP_LIMIT_EXCEEDED, "모집 중인 글이 한도만큼 있음");
+        }
+
+        Meetup meetup = Meetup.open(
+                host,
+                command.type(),
+                command.startAt(),
+                command.endAt(),
+                area,
+                placeName,
+                command.genderCondition() == null ? GenderCondition.ANY : command.genderCondition(),
+                matchTypes(command.matchTypes()),
+                command.feeWon(),
+                normalizeDescription(command.description()),
+                now);
+        addSlots(meetup, command.slots());
+        addReservedMembers(meetup, command.reservedMembers());
+        return meetupRepository.save(meetup);
+    }
+
+    /** 모집 글 하나 (S05, S06). 취소된 글도 상태를 설명할 수 있도록 돌려준다(D31). */
+    @Transactional(readOnly = true)
+    public Meetup get(Long meetupId) {
+        return meetupRepository
+                .findById(meetupId)
+                .orElseThrow(() -> new BusinessException(MeetupErrorCode.MEETUP_NOT_FOUND, String.valueOf(meetupId)));
+    }
+
+    /**
+     * 조건에 맞는 모집 글을 찾는다 (S04).
+     *
+     * <p>정렬은 내 급수로 갈 수 있는 글 먼저, 그다음 시작 시각 순서다(D23). 두 묶음을 차례로 가져오고, 앞 묶음이 끝나면 다음 묶음으로 이어
+     * 붙여 한 쪽을 채운다.
+     */
+    @Transactional(readOnly = true)
+    public MeetupPage find(MeetupSearchConditions conditions, String encodedCursor, Integer requestedSize) {
+        Instant now = clock.instant();
+        int size = policy.pageSize(requestedSize);
+        MeetupCursor cursor = encodedCursor == null ? null : MeetupCursor.decode(encodedCursor);
+
+        List<Boolean> phases = phases(conditions);
+        int startPhase = cursor == null ? 0 : phaseIndex(phases, cursor);
+
+        List<Meetup> items = new ArrayList<>(size);
+        Boolean lastPhase = phases.get(startPhase);
+        for (int index = startPhase; index < phases.size() && items.size() < size; index++) {
+            Boolean forMe = phases.get(index);
+            // 자리표는 그 자리표를 만든 묶음에서만 쓴다. 다음 묶음은 처음부터 읽는다.
+            MeetupCursor phaseCursor = index == startPhase ? cursor : null;
+            List<Meetup> found =
+                    meetupSearchRepository.find(conditions, now, forMe, phaseCursor, size - items.size());
+            items.addAll(found);
+            if (!found.isEmpty()) {
+                lastPhase = forMe;
+            }
+        }
+
+        return new MeetupPage(items, nextCursor(items, size, lastPhase));
+    }
+
+    /** 모임이 있는 날과 그날의 글 수 (S04). */
+    @Transactional(readOnly = true)
+    public List<MeetupSearchRepository.DateCount> calendar(MeetupSearchConditions conditions) {
+        long days = java.time.temporal.ChronoUnit.DAYS.between(conditions.from(), conditions.to()) + 1;
+        if (days > MeetupPolicy.MAX_CALENDAR_DAYS) {
+            throw new BusinessException(MeetupErrorCode.DATE_RANGE_TOO_WIDE, days + "일");
+        }
+        Boolean forMe = conditions.onlyForMe() ? Boolean.TRUE : null;
+        return meetupSearchRepository.countByDate(conditions, clock.instant(), forMe);
+    }
+
+    /** 시작 시각이 지난 글을 마감한다 (B6, D32). 돌아온 수는 이번에 마감한 글 수다. */
+    @Transactional
+    public int closeStartedMeetups() {
+        return meetupRepository.closeStarted(clock.instant());
+    }
+
+    /** 찾기의 기본 기간. 날짜를 주지 않으면 오늘부터 60일 뒤까지다. */
+    public LocalDate defaultFrom(LocalDate from) {
+        return from == null ? Kst.today(clock.instant()) : from;
+    }
+
+    public LocalDate defaultTo(LocalDate to) {
+        return to == null ? Kst.today(clock.instant()).plusDays(MeetupPolicy.MAX_DAYS_AHEAD) : to;
+    }
+
+    /**
+     * 자리표가 가리키는 묶음이 지금 조건의 몇 번째인지.
+     *
+     * <p>맞는 묶음이 없으면 {@code 400 INVALID_CURSOR}다. 로그인하거나 로그아웃하면, 또는 `내 급수만`을 켜고 끄면
+     * 묶음 구성이 달라진다. 그때 자리표를 그대로 쓰면 글을 건너뛰거나 같은 글이 두 번 나오므로, 조용히 넘기지 않고
+     * 처음부터 다시 부르게 한다.
+     */
+    private int phaseIndex(List<Boolean> phases, MeetupCursor cursor) {
+        for (int index = 0; index < phases.size(); index++) {
+            if (java.util.Objects.equals(phases.get(index), cursor.forMe())) {
+                return index;
+            }
+        }
+        throw new BusinessException(
+                MeetupErrorCode.INVALID_CURSOR, "자리표의 묶음이 지금 조건에 없음: " + cursor.forMe());
+    }
+
+    /**
+     * 어떤 묶음을 차례로 가져올지.
+     *
+     * <p>급수가 있는 회원에게는 `내 급수로 갈 수 있는 글`과 `나머지`를 차례로, `내 급수만`을 고르면 앞 묶음만 본다. 비회원과 급수를 아직 넣지
+     * 않은 회원에게는 가를 기준이 없으므로 한 묶음이다.
+     */
+    private List<Boolean> phases(MeetupSearchConditions conditions) {
+        if (!conditions.viewer().hasSkillLevel()) {
+            return java.util.Collections.singletonList(null);
+        }
+        return conditions.onlyForMe() ? List.of(Boolean.TRUE) : List.of(Boolean.TRUE, Boolean.FALSE);
+    }
+
+    /**
+     * 다음 자리표. 한 쪽을 다 채우지 못했으면 더 볼 것이 없다는 뜻이라 {@code null}이다.
+     *
+     * <p>마지막으로 가져온 묶음을 그대로 담아야 다음 쪽이 그 묶음의 이어지는 자리부터 읽는다.
+     */
+    private String nextCursor(List<Meetup> items, int size, Boolean lastPhase) {
+        if (items.size() < size) {
+            return null;
+        }
+        Meetup last = items.getLast();
+        return new MeetupCursor(lastPhase, last.startAt(), last.id()).encode();
+    }
+
+    private void addSlots(Meetup meetup, List<MeetupCreateCommand.SlotCommand> slots) {
+        for (MeetupCreateCommand.SlotCommand slot : slots) {
+            if (slot.minSkillLevel().order() > slot.maxSkillLevel().order()) {
+                throw new BusinessException(
+                        MeetupErrorCode.SLOT_RANGE_INVALID, slot.minSkillLevel() + "~" + slot.maxSkillLevel());
+            }
+            try {
+                meetup.addSlot(slot.minSkillLevel(), slot.maxSkillLevel(), slot.capacity());
+            } catch (IllegalArgumentException e) {
+                throw new BusinessException(MeetupErrorCode.SLOT_RANGE_OVERLAPPED, e.getMessage());
+            }
+        }
+    }
+
+    private void addReservedMembers(Meetup meetup, List<MeetupCreateCommand.ReservedCommand> reserved) {
+        if (reserved == null) {
+            return;
+        }
+        for (MeetupCreateCommand.ReservedCommand each : reserved) {
+            try {
+                meetup.addReservedCount(each.skillLevel(), each.count());
+            } catch (IllegalArgumentException e) {
+                throw new BusinessException(CommonErrorCode.INVALID_REQUEST, e.getMessage());
+            }
+        }
+    }
+
+    private Set<MatchType> matchTypes(Set<MatchType> matchTypes) {
+        return matchTypes == null || matchTypes.isEmpty()
+                ? EnumSet.noneOf(MatchType.class)
+                : EnumSet.copyOf(matchTypes);
+    }
+
+    private Area findArea(String code) {
+        return Area.findByCode(code)
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.AREA_NOT_FOUND, code));
+    }
+
+    private String normalizeDescription(String description) {
+        if (description == null) {
+            return null;
+        }
+        String trimmed = description.strip();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** 이 급수가 들어갈 구간이 있는지. 상세 화면의 안내에 쓴다. */
+    public boolean hasSlotFor(Meetup meetup, SkillLevel level) {
+        return meetup.slotFor(level).isPresent();
+    }
+
+    /** 나눠 불러온 목록 한 쪽. */
+    public record MeetupPage(List<Meetup> items, String nextCursor) {}
+}

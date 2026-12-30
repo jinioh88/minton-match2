@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus;
 public enum CommonErrorCode implements ErrorCode {
 
     INVALID_REQUEST("입력한 내용을 다시 확인해 주세요", HttpStatus.BAD_REQUEST),
+    /** 고를 수 없는 동네. 프로필의 선호 동네와 모집 글의 장소가 함께 쓴다. */
+    AREA_NOT_FOUND("고를 수 없는 동네예요", HttpStatus.BAD_REQUEST),
     NOT_FOUND("찾을 수 없는 정보예요", HttpStatus.NOT_FOUND),
     METHOD_NOT_ALLOWED("지원하지 않는 요청이에요", HttpStatus.METHOD_NOT_ALLOWED),
     UNSUPPORTED_MEDIA_TYPE("보낸 형식을 읽을 수 없어요", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
