@@ -13,6 +13,7 @@ class ApiException extends RequestException {
     required this.code,
     required this.message,
     this.fields = const {},
+    this.body = const {},
   });
 
   factory ApiException.fromResponse(int status, Object? body) {
@@ -33,6 +34,7 @@ class ApiException extends RequestException {
               })
                 name: message,
         },
+        body: body,
       );
     }
     return ApiException(
@@ -49,6 +51,9 @@ class ApiException extends RequestException {
 
   /// 잘못된 항목의 이름과 이유.
   final Map<String, String> fields;
+
+  /// 오류에 따라 더 들어 있는 값을 읽을 때 쓴다.
+  final Map<Object?, Object?> body;
 
   @override
   String toString() => 'ApiException($status, $code)';

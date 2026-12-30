@@ -7,6 +7,7 @@ import 'package:minton_match/core/api/api_client.dart';
 import 'package:minton_match/core/auth/credential_storage.dart';
 import 'package:minton_match/core/auth/session.dart';
 import 'package:minton_match/core/auth/tokens.dart';
+import 'package:minton_match/core/korea_time.dart';
 import 'package:minton_match/features/auth/auth_repository.dart';
 import 'package:minton_match/features/auth/social_login.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -159,6 +160,7 @@ class TestApp {
     Credentials? credentials,
     FakeKakao? kakao,
     Map<String, Object> preferences = const {},
+    DateTime Function()? clock,
   }) async {
     SharedPreferences.setMockInitialValues(preferences);
     final api = FakeApi(handlers);
@@ -176,6 +178,7 @@ class TestApp {
         credentialStorageProvider.overrideWithValue(storage),
         initialCredentialsProvider.overrideWithValue(credentials),
         kakaoLoginProvider.overrideWithValue(login),
+        clockProvider.overrideWithValue(clock ?? () => testNow),
       ],
     );
     return TestApp._(api, storage, login, container);
@@ -186,6 +189,9 @@ class TestApp {
   final FakeKakao kakao;
   final ProviderContainer container;
 }
+
+/// 한국 시간으로 2026-12-30(수) 12:00.
+final testNow = DateTime.utc(2026, 12, 30, 3);
 
 const memberCredentials = Credentials(
   accessToken: 'access-1',
@@ -227,3 +233,59 @@ Map<String, dynamic> loginJson(String status, {String suffix = '1'}) => {
     'refreshTokenExpiresIn': 2592000,
   },
 };
+
+/// 은평구, 12/31(목) 14:00~17:00. B~C 4자리와 D~초심 2자리.
+Map<String, dynamic> meetupJson([Map<String, dynamic> changes = const {}]) => {
+  'meetupId': 1,
+  'type': 'PERSONAL',
+  'status': 'OPEN',
+  'startAt': '2026-12-31T05:00:00Z',
+  'endAt': '2026-12-31T08:00:00Z',
+  'area': {'code': '11380', 'name': '은평구', 'sido': '서울특별시'},
+  'placeName': '한빛체육관',
+  // API는 높은 급수부터 준다.
+  'slots': [slotJson('C', 'B', 4), slotJson('BEGINNER', 'D', 2)],
+  'composition': [
+    {'skillLevel': 'B', 'count': 1},
+    {'skillLevel': 'C', 'count': 3},
+    {'skillLevel': 'D', 'count': 1},
+  ],
+  'beginnerWelcome': true,
+  'beginnerSeatsLeft': 2,
+  'forMe': null,
+  'genderCondition': 'ANY',
+  'matchTypes': <String>[],
+  'feeWon': 8000,
+  ...changes,
+};
+
+Map<String, dynamic> slotJson(
+  String low,
+  String high,
+  int capacity, {
+  int? seatsLeft,
+  bool? forMe,
+  bool? inRange,
+}) => {
+  'slotId': capacity,
+  'minSkillLevel': low,
+  'maxSkillLevel': high,
+  'capacity': capacity,
+  'takenCount': capacity - (seatsLeft ?? capacity),
+  'seatsLeft': seatsLeft ?? capacity,
+  'forMe': forMe,
+  'myLevelInRange': inRange ?? forMe,
+};
+
+Map<String, dynamic> detailJson([Map<String, dynamic> changes = const {}]) => {
+  ...meetupJson(),
+  'description': '실내화만 챙겨 오세요',
+  'myEligibility': {'applicable': false, 'reason': 'NOT_LOGGED_IN'},
+  'createdAt': '2026-12-30T00:00:00Z',
+  ...changes,
+};
+
+Map<String, dynamic> pageJson(
+  List<Map<String, dynamic>> items, [
+  String? nextCursor,
+]) => {'items': items, 'nextCursor': nextCursor};

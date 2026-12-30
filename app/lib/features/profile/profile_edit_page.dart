@@ -7,6 +7,7 @@ import 'package:minton_design_tokens/tokens.dart';
 import '../../app/routes.dart';
 import '../../components/app_bottom_sheet.dart';
 import '../../components/app_button.dart';
+import '../../components/app_pick_field.dart';
 import '../../components/app_text_field.dart';
 import '../../components/app_toast.dart';
 import '../../components/grade_badge.dart';
@@ -41,12 +42,7 @@ class ProfileEditPage extends ConsumerWidget {
           ),
         ],
       ),
-      _ => const PageLayout(
-        title: '프로필 수정',
-        children: [
-          Center(child: CircularProgressIndicator(semanticsLabel: '불러오는 중')),
-        ],
-      ),
+      _ => const PageLayout(title: '프로필 수정', children: [AppLoading()]),
     };
   }
 }
@@ -243,14 +239,14 @@ class _EditFormState extends ConsumerState<_EditForm> {
                 NicknameField(controller: _nickname, checker: _checker),
           ),
           const SizedBox(height: AppSpace.xl),
-          _PickRow(
+          AppPickField(
             label: '급수 (자가 신고)',
             value: _grade.label,
             leading: ExcludeSemantics(child: GradeBadge(_grade)),
             onTap: _pickGrade,
           ),
           const SizedBox(height: AppSpace.xl),
-          _PickRow(label: '선호 동네', value: _areaLabels, onTap: _pickAreas),
+          AppPickField(label: '선호 동네', value: _areaLabels, onTap: _pickAreas),
           const SizedBox(height: AppSpace.xl),
           GenderPicker(
             selected: _gender,
@@ -342,66 +338,6 @@ class _OptionalNotice extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _PickRow extends StatelessWidget {
-  const _PickRow({
-    required this.label,
-    required this.value,
-    required this.onTap,
-    this.leading,
-  });
-
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-  final Widget? leading;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.md);
-    return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(label, style: AppText.section),
-          const SizedBox(height: AppSpace.sm),
-          Semantics(
-            button: true,
-            child: Material(
-              color: AppColors.background,
-              shape: RoundedRectangleBorder(
-                borderRadius: radius,
-                side: const BorderSide(color: AppColors.control),
-              ),
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: radius,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpace.md),
-                  child: Row(
-                    children: [
-                      if (leading != null) ...[
-                        leading!,
-                        const SizedBox(width: AppSpace.md),
-                      ],
-                      Expanded(child: Text(value, style: AppText.body)),
-                      Text(
-                        '바꾸기',
-                        style: AppText.bodySmall.copyWith(
-                          color: AppColors.brandStrong,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

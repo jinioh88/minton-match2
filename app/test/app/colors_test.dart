@@ -47,11 +47,20 @@ void main() {
       ('onSurface', colors.onSurface, colors.surface),
       ('onSurfaceVariant', colors.onSurfaceVariant, colors.surface),
       ('고른 탭', colors.primary, AppColors.brandSubtle),
+      ('내 자리 태그', AppColors.text, AppColors.highlight),
+      ('내 급수 구간의 설명', AppColors.textSecondary, AppColors.highlightSubtle),
+      ('구간의 설명', AppColors.textSecondary, AppColors.surface),
+      ('부정 태그', AppColors.danger, AppColors.dangerSubtle),
       ('고른 급수의 설명', AppColors.textSecondary, AppColors.brandSubtle),
     ]) {
       expect(_contrast(front, back), greaterThanOrEqualTo(4.5), reason: name);
     }
     expect(_contrast(colors.outline, colors.surface), greaterThanOrEqualTo(3));
+    expect(
+      _contrast(AppColors.control, AppColors.background),
+      greaterThanOrEqualTo(3),
+      reason: '빈자리의 점선',
+    );
     expect(
       _contrast(AppColors.brandStrong, AppColors.divider),
       greaterThanOrEqualTo(3),

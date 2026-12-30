@@ -103,7 +103,7 @@ void main() {
     await _tapKakao(tester);
     expect(find.byType(KakaoLoginButton), findsOneWidget);
     expect(find.textContaining('마치지 못했어요'), findsNothing);
-    expect(app.api.requests, isEmpty);
+    expect(app.api.of(_login), isEmpty);
   });
 
   testWidgets('카카오 로그인이 실패하면 이유를 보여주고 다시 할 수 있다', (tester) async {

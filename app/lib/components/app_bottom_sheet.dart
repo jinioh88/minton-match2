@@ -17,6 +17,10 @@ Future<T?> showAppBottomSheet<T>(
     useRootNavigator: true,
     backgroundColor: AppColors.background,
     barrierColor: AppColors.scrim,
+    // 내용이 길어도 바깥을 눌러 닫을 자리를 남긴다.
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+    ),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AppRadius.sheet),
@@ -83,16 +87,21 @@ Future<bool> showConfirmSheet(
   return confirmed ?? false;
 }
 
-/// 꼭 읽어야 하는 내용을 알린다.
-Future<void> showNoticeSheet(
+/// 꼭 읽어야 하는 내용을 알린다. 버튼을 눌러 닫았을 때만 `true`다.
+Future<bool> showNoticeSheet(
   BuildContext context, {
   required String title,
   required String message,
   String buttonLabel = '확인했어요',
-}) => showAppBottomSheet<void>(
-  context,
-  title: title,
-  builder: (_) => Text(message, style: AppText.body),
-  footerBuilder: (context) =>
-      AppButton(label: buttonLabel, onPressed: () => Navigator.pop(context)),
-);
+}) async {
+  final confirmed = await showAppBottomSheet<bool>(
+    context,
+    title: title,
+    builder: (_) => Text(message, style: AppText.body),
+    footerBuilder: (context) => AppButton(
+      label: buttonLabel,
+      onPressed: () => Navigator.pop(context, true),
+    ),
+  );
+  return confirmed ?? false;
+}

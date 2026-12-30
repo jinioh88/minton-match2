@@ -6,6 +6,7 @@ class AppChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.opensSheet = false,
     super.key,
   });
 
@@ -13,8 +14,19 @@ class AppChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// 누르면 고르는 창이 열린다는 화살표를 붙인다.
+  final bool opensSheet;
+
   @override
   Widget build(BuildContext context) {
+    final color = selected ? AppColors.textOnBrand : AppColors.text;
+    final text = Text(
+      label,
+      style: AppText.bodySmall.copyWith(
+        fontWeight: AppText.button.fontWeight,
+        color: color,
+      ),
+    );
     return Semantics(
       button: true,
       selected: selected,
@@ -37,13 +49,20 @@ class AppChip extends StatelessWidget {
               child: Center(
                 widthFactor: 1,
                 heightFactor: 1,
-                child: Text(
-                  label,
-                  style: AppText.bodySmall.copyWith(
-                    fontWeight: AppText.button.fontWeight,
-                    color: selected ? AppColors.textOnBrand : AppColors.text,
-                  ),
-                ),
+                child: opensSheet
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(child: text),
+                          const SizedBox(width: AppSpace.xs),
+                          Icon(
+                            Icons.expand_more,
+                            size: AppSpace.xl,
+                            color: color,
+                          ),
+                        ],
+                      )
+                    : text,
               ),
             ),
           ),

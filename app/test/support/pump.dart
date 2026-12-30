@@ -13,17 +13,21 @@ Future<TestApp> pumpApp(
   Credentials? credentials,
   FakeKakao? kakao,
   Map<String, Object> preferences = const {},
+  DateTime Function()? clock,
 }) async {
   // 다른 것에 가려진 버튼을 누르면 실패하게 한다.
   WidgetController.hitTestWarningShouldBeFatal = true;
   final app = await TestApp.create(
     handlers: {
       'GET /api/v1/members/me': FakeApi.reply(200, profileJson()),
+      'GET /api/v1/meetups': FakeApi.reply(200, pageJson([])),
+      'GET /api/v1/meetups/calendar': FakeApi.reply(200, <Object>[]),
       ...handlers,
     },
     credentials: credentials,
     kakao: kakao,
     preferences: preferences,
+    clock: clock,
   );
   addTearDown(app.container.dispose);
   await tester.pumpWidget(

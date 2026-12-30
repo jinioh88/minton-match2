@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +9,8 @@ import '../features/auth/terms_page.dart';
 import '../features/chat/chat_page.dart';
 import '../features/find/find_page.dart';
 import '../features/me/me_page.dart';
+import '../features/meetup/meetup_detail_page.dart';
+import '../features/meetup/meetup_form_page.dart';
 import '../features/my_meetups/my_meetups_page.dart';
 import '../features/profile/profile_edit_page.dart';
 import '../features/profile/profile_setup_page.dart';
@@ -15,7 +18,10 @@ import 'home_shell.dart';
 import 'routes.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
+  // 하단 탭을 가리고 화면 전체에 여는 화면이 쓴다.
+  final root = GlobalKey<NavigatorState>();
   final router = GoRouter(
+    navigatorKey: root,
     // 프로필 입력 중에 앱을 닫았으면 이어서 하게 한다.
     initialLocation:
         ref.read(sessionStatusProvider) == SessionStatus.profileRequired
@@ -31,6 +37,21 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.find,
                 builder: (context, state) => const FindPage(),
+                // 찾기 아래에 두어야 어디서 열어도 뒤로 가면 찾기가 나온다.
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    parentNavigatorKey: root,
+                    builder: (context, state) => const MeetupFormPage(),
+                  ),
+                  GoRoute(
+                    path: 'meetups/:id',
+                    parentNavigatorKey: root,
+                    builder: (context, state) => MeetupDetailPage(
+                      id: int.tryParse(state.pathParameters['id']!) ?? 0,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

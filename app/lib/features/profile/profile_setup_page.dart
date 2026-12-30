@@ -163,16 +163,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
           onPressed: _next,
         ),
         children: [
-          Semantics(
-            label: '$_steps단계 중 ${_step + 1}단계',
-            child: LinearProgressIndicator(
-              value: (_step + 1) / _steps,
-              minHeight: AppSpace.xs,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-              color: AppColors.brandStrong,
-              backgroundColor: AppColors.divider,
-            ),
-          ),
+          StepProgress(step: _step, count: _steps),
           const SizedBox(height: AppSpace.xl),
           ...switch (_step) {
             0 => [

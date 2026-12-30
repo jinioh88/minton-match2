@@ -4,6 +4,7 @@ import 'package:minton_design_tokens/tokens.dart';
 
 import '../../components/app_chip.dart';
 import '../../components/app_text_field.dart';
+import '../../components/area_chips.dart';
 import '../../components/grade_badge.dart';
 import '../../components/page_layout.dart';
 import '../../core/api/api_exception.dart';
@@ -107,7 +108,7 @@ class GradePicker extends ConsumerWidget {
         message: errorMessage(error),
         onRetry: () => ref.invalidate(gradesProvider),
       ),
-      _ => const _Loading(),
+      _ => const AppLoading(),
     };
   }
 }
@@ -171,7 +172,7 @@ class _GradeOption extends StatelessWidget {
 }
 
 /// 동네를 [maxAreas]곳까지 고른다.
-class AreaPicker extends ConsumerWidget {
+class AreaPicker extends StatelessWidget {
   const AreaPicker({
     required this.selected,
     required this.onChanged,
@@ -191,55 +192,21 @@ class AreaPicker extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return switch (ref.watch(areasProvider)) {
-      AsyncData(:final value) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              selected.length >= maxAreas
-                  ? '$maxAreas곳을 모두 골랐어요. 바꾸려면 고른 동네를 눌러 빼 주세요.'
-                  : '$maxAreas곳까지 고를 수 있어요. (${selected.length}/$maxAreas)',
-              style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
-            ),
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            selected.length >= maxAreas
+                ? '$maxAreas곳을 모두 골랐어요. 바꾸려면 고른 동네를 눌러 빼 주세요.'
+                : '$maxAreas곳까지 고를 수 있어요. (${selected.length}/$maxAreas)',
+            style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
           ),
-          for (final sido in {for (final area in value) area.sido}) ...[
-            const SizedBox(height: AppSpace.lg),
-            Text(sido, style: AppText.section),
-            const SizedBox(height: AppSpace.sm),
-            Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.sm,
-              children: [
-                for (final area in value)
-                  if (area.sido == sido)
-                    AppChip(
-                      label: area.name,
-                      selected: selected.contains(area.code),
-                      onTap: () => _toggle(area.code),
-                    ),
-              ],
-            ),
-          ],
-        ],
-      ),
-      AsyncError(:final error) => LoadError(
-        message: errorMessage(error),
-        onRetry: () => ref.invalidate(areasProvider),
-      ),
-      _ => const _Loading(),
-    };
+        ),
+        AreaChips(selected: selected, onTap: (area) => _toggle(area.code)),
+      ],
+    );
   }
-}
-
-class _Loading extends StatelessWidget {
-  const _Loading();
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(AppSpace.xxxl),
-    child: Center(child: CircularProgressIndicator(semanticsLabel: '불러오는 중')),
-  );
 }

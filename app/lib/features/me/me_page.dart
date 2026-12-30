@@ -10,6 +10,7 @@ import '../../components/app_toast.dart';
 import '../../components/grade_badge.dart';
 import '../../components/page_layout.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/korea_time.dart';
 import '../auth/auth_repository.dart';
 import '../auth/member_gate.dart';
 import '../profile/profile.dart';
@@ -72,9 +73,7 @@ class _MyProfileState extends ConsumerState<_MyProfile> {
               onRetry: () => ref.invalidate(myProfileProvider),
             ),
           ],
-          _ => const [
-            Center(child: CircularProgressIndicator(semanticsLabel: '불러오는 중')),
-          ],
+          _ => const [AppLoading()],
         },
         const SizedBox(height: AppSpace.md),
         AppButton(
@@ -88,7 +87,7 @@ class _MyProfileState extends ConsumerState<_MyProfile> {
   }
 
   List<Widget> _profile(Profile profile) {
-    final joined = profile.joinedAt.toUtc().add(const Duration(hours: 9));
+    final joined = toKorea(profile.joinedAt);
     return [
       Row(
         children: [
