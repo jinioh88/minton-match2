@@ -12,7 +12,7 @@ abstract final class AppConfig {
     'KAKAO_NATIVE_APP_KEY',
   );
 
-  /// 약관 문서의 주소. 웹(W07)이 생기기 전에는 비어 있다.
+  /// 약관 문서의 주소. 웹의 W07 화면이다. 비어 있으면 준비 중이라고 알린다.
   static const termsUrl = String.fromEnvironment('TERMS_URL');
   static const privacyUrl = String.fromEnvironment('PRIVACY_URL');
 

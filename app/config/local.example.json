@@ -1,8 +1,8 @@
 {
   "API_BASE_URL": "http://localhost:8080",
   "KAKAO_NATIVE_APP_KEY": "",
-  "TERMS_URL": "",
-  "PRIVACY_URL": "",
+  "TERMS_URL": "http://localhost:3000/terms",
+  "PRIVACY_URL": "http://localhost:3000/privacy",
   "TERMS_VERSION": "2026-12-01",
   "OPTIONAL_INFO_VERSION": "2026-12-01"
 }

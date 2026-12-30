@@ -21,13 +21,13 @@ flutter devices                                  # 켜진 시뮬레이터와 에
 flutter run -d <기기 ID> --dart-define-from-file=config/local.json
 ```
 
-`config/local.json`은 커밋되지 않는다. Android 에뮬레이터에서 이 컴퓨터의 서버에 접속하려면 `adb reverse tcp:8080 tcp:8080`을 한 번 실행한다. 
+`config/local.json`은 커밋되지 않는다. Android 에뮬레이터에서 이 컴퓨터의 서버에 접속하려면 `adb reverse tcp:8080 tcp:8080`을 한 번 실행한다. 약관 문서를 열려면 `tcp:3000`도 같은 방법으로 연결한다.
 
 | 설정 | 내용 |
 |---|---|
 | `API_BASE_URL` | 백엔드 주소. 출시용 빌드는 `https`만 받는다 |
 | `KAKAO_NATIVE_APP_KEY` | 카카오 네이티브 앱 키. 로그인 뒤 돌아올 URL 스킴도 빌드할 때 이 값으로 만든다. 비어 있으면 카카오 로그인이 동작하지 않는다 |
-| `TERMS_URL`, `PRIVACY_URL` | 약관 문서 주소. 비어 있으면 `준비 중`으로 보인다 |
+| `TERMS_URL`, `PRIVACY_URL` | 약관 문서 주소. 웹의 `/terms`와 `/privacy`다. 개발할 때는 `../web`의 서버를 켜 둔다. 비어 있으면 `준비 중`으로 보인다 |
 | `TERMS_VERSION` | 동의받는 이용약관의 시행일 |
 | `OPTIONAL_INFO_VERSION` | 선택 정보 안내문의 시행일. 프로필 수정 화면의 안내문을 바꾸면 함께 바꾼다 |
 
