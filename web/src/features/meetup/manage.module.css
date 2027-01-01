@@ -1,0 +1,83 @@
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: var(--size-touch);
+  padding: var(--space-sm) 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.person svg {
+  flex-shrink: 0;
+  width: var(--space-xxl);
+  height: var(--space-xxl);
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.name {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name strong {
+  font: var(--font-button);
+}
+
+.about {
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.empty {
+  color: var(--color-text-secondary);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  overflow-wrap: anywhere;
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+/* 읽는 순서는 이름, 횟수이고 화면에는 횟수를 위에 놓는다. */
+.counts > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.counts dt {
+  font: var(--font-body-small);
+}
+
+.counts dd {
+  font: var(--font-title);
+}
+
+.decision {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.full {
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+  text-align: center;
+}

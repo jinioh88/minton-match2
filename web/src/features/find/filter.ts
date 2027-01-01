@@ -1,6 +1,6 @@
 import { LEVELS, MAX_MEETUP_DAYS, type MeetupType, TYPES } from "@/features/meetup/meetup";
 import type { SkillLevel } from "@/features/profile/profile";
-import { addDays, isDay, weekdayOf } from "@/lib/korea-time";
+import { addDays, isDay, koreaDay, weekdayOf } from "@/lib/korea-time";
 
 /** 찾기의 조건. 주소에 담는다. */
 export type Filter = {
@@ -105,6 +105,13 @@ export const detailCount = ({ levels, type, beginner }: Filter) =>
 
 export const sameDate = (a: Filter["date"], b: Filter["date"]) =>
   a?.from === b?.from && a?.to === b?.to;
+
+/** 그 모임과 같은 날, 같은 동네의 찾기. 날짜가 지났으면 동네만 고른다. */
+export function similarPath(startAt: string, areaCode: string, today = koreaDay()): string {
+  const day = koreaDay(startAt);
+  const date = day < today ? null : { from: day, to: day };
+  return filterPath({ ...NO_FILTER, areas: [areaCode], date });
+}
 
 /** 날짜 버튼이 고르는 날. 이번 주말은 다가오는 토요일과 일요일이고, 일요일이면 오늘만이다. */
 export function quickDates(today: string) {

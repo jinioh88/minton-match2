@@ -40,7 +40,9 @@ export function createPagedList<T>(idOf: (item: T) => number) {
       const { items, nextCursor } = await requestAsViewer<Page<T>>(path);
       if (id === latest) set({ ...empty, items, cursor: nextCursor, loading: false });
     } catch (error) {
-      if (id !== latest || quiet) return;
+      if (id !== latest) return;
+      // 보던 것이 있으면 그대로 둔다. 이어서 불러오던 것은 여기서 멈췄다.
+      if (quiet && pages) return set({ ...pages, loading: false });
       set({ ...empty, loading: false, error: errorMessage(error) });
     }
   }

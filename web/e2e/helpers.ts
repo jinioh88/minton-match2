@@ -40,6 +40,13 @@ export async function signUp(page: Page) {
   return member;
 }
 
+/** 이미 가입한 회원으로 로그인하고 `path`를 연다. */
+export async function logIn(page: Page, id: string, path: string) {
+  await page.goto(`/login?${new URLSearchParams({ from: path })}`);
+  await loginWithKakao(page, id);
+  await expectPath(page, path);
+}
+
 /** 접근 토큰만 만료된 상태로 만든다. */
 export const expireAccessToken = (context: BrowserContext) =>
   context.clearCookies({ name: "access_token" });

@@ -114,3 +114,7 @@
 .description {
   white-space: pre-wrap;
 }
+
+.message {
+  color: var(--color-text-secondary);
+}

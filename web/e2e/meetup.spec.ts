@@ -71,7 +71,7 @@ test("비회원이 모임 열기 → 가입 → 올리기, 다른 회원이 찾�
   await expect(page).toHaveURL(/\/m\/\d+$/);
   const path = new URL(page.url()).pathname;
   await expect(page.getByText("모임을 열었어요").first()).toBeVisible();
-  await expect(button(page, "내가 연 모임이에요")).toBeVisible();
+  await expect(button(page, "모임 관리")).toBeVisible();
   await expect(page.getByText("지금 모인 사람 2명")).toBeVisible();
   await expect(page.getByText("내 급수", { exact: true })).toHaveCount(0);
 
@@ -90,7 +90,7 @@ test("비회원이 모임 열기 → 가입 → 올리기, 다른 회원이 찾�
   await expectPath(other, path);
   await expect(other.getByText(`주최자 ${host.nickname}의 한마디`)).toBeVisible();
   await expect(other.getByRole("listitem")).toHaveText(["B~C 2명 모집 내 급수 2자리"]);
-  await expect(button(other, "신청은 준비 중이에요")).toBeVisible();
+  await expect(other.getByRole("link", { name: "신청하기" })).toBeVisible();
   await other.close();
 
   const guest = await browser.newPage();
@@ -256,7 +256,7 @@ test("상세는 이유를 보여주고, 불러오지 못하면 신청할 수 있
   const height = (await footer.boundingBox())!.height;
   release();
   await expect(button(page, "다시 불러오기")).toBeVisible();
-  await expect(page.getByText("신청은 준비 중이에요")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "신청하기" })).toHaveCount(0);
   expect((await footer.boundingBox())!.height).toBe(height);
   await page.unroute(api);
   await button(page, "다시 불러오기").click();
@@ -468,7 +468,7 @@ test("찾기, 모임 열기, 상세에서 누르는 영역은 44 이상이고 �
     await expect(sheet(page)).toBeHidden();
   }
   await page.goto(`/m/${id}`);
-  await expect(button(page, "신청은 준비 중이에요")).toBeVisible();
+  await expect(page.getByRole("link", { name: "신청하기" })).toBeVisible();
   await check("상세");
   await page.goto("/meetups/new");
   await expect(button(page, "시작 고르기")).toBeVisible();

@@ -42,7 +42,7 @@ import {
   toRequest,
 } from "./draft";
 import styles from "./form.module.css";
-import { dropMeetupList } from "./list";
+import { dropMeetupLists } from "./list";
 import {
   GENDER_CONDITIONS,
   type GenderCondition,
@@ -149,7 +149,7 @@ function MeetupForm({ me }: { me: Profile }) {
   const finish = async (id: number, created: boolean) => {
     finished.current = true;
     clearDraft(DRAFT);
-    dropMeetupList();
+    dropMeetupLists();
     if (created) showToast("모임을 열었어요");
     await clearLayers();
     router.replace(`/m/${id}`);

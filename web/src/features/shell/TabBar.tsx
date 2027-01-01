@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { dropMeetupList } from "@/features/meetup/list";
+import { dropMeetupLists } from "@/features/meetup/list";
 import styles from "./shell.module.css";
 
 const TABS = [
@@ -28,7 +28,7 @@ export function TabBar() {
               className={styles.tab}
               aria-current={pathname === href ? "page" : undefined}
               // 탭으로 열면 새로 읽는다. 상세에서 뒤로 오면 보던 목록이 그대로다.
-              onClick={href === "/" ? dropMeetupList : undefined}
+              onClick={dropMeetupLists}
             >
               <svg viewBox="0 0 24 24" aria-hidden>
                 <path d={icon} />

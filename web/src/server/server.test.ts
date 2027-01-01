@@ -8,6 +8,15 @@ import { POST as refresh } from "@/app/api/auth/refresh/route";
 import { POST as signup } from "@/app/api/auth/signup/route";
 import { GET as findMeetups, POST as createMeetup } from "@/app/api/meetups/route";
 import { GET as getMeetup } from "@/app/api/meetups/[meetupId]/route";
+import { POST as approve } from "@/app/api/applications/[applicationId]/approve/route";
+import { POST as reject } from "@/app/api/applications/[applicationId]/reject/route";
+import { GET as getMyMeetups } from "@/app/api/members/me/meetups/route";
+import { GET as getApplicants, POST as apply } from "@/app/api/meetups/[meetupId]/applications/route";
+import { DELETE as withdraw } from "@/app/api/meetups/[meetupId]/applications/me/route";
+import { POST as cancelMeetup } from "@/app/api/meetups/[meetupId]/cancel/route";
+import { POST as closeMeetup } from "@/app/api/meetups/[meetupId]/close/route";
+import { GET as getParticipants } from "@/app/api/meetups/[meetupId]/participants/route";
+import { DELETE as leave } from "@/app/api/meetups/[meetupId]/participants/me/route";
 import { POST as completeProfile } from "@/app/api/members/me/profile/route";
 
 const SITE = "http://localhost:3000";
@@ -191,4 +200,53 @@ test("모임 올리기는 다른 사이트에서 부를 수 없다", async () =>
     expect(response.status).toBe(403);
   }
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+const meetupOf = (meetupId: string) => ({ params: Promise.resolve({ meetupId }) });
+const applicationOf = (applicationId: string) => ({ params: Promise.resolve({ applicationId }) });
+type Options = Parameters<typeof post>[1];
+
+const CHANGES: [string, (options: Options, id: string) => Promise<Response>, string, string][] = [
+  ["신청", (o, id) => apply(post("/", o), meetupOf(id)), "POST", "/meetups/7/applications"],
+  ["신청 취소", (o, id) => withdraw(post("/", o), meetupOf(id)), "DELETE", "/meetups/7/applications/me"],
+  ["참가 취소", (o, id) => leave(post("/", o), meetupOf(id)), "DELETE", "/meetups/7/participants/me"],
+  ["마감", (o, id) => closeMeetup(post("/", o), meetupOf(id)), "POST", "/meetups/7/close"],
+  ["모임 취소", (o, id) => cancelMeetup(post("/", o), meetupOf(id)), "POST", "/meetups/7/cancel"],
+  ["승인", (o, id) => approve(post("/", o), applicationOf(id)), "POST", "/applications/7/approve"],
+  ["거절", (o, id) => reject(post("/", o), applicationOf(id)), "POST", "/applications/7/reject"],
+];
+
+test.each(CHANGES)("%s은 이 사이트에서 로그인한 회원만 할 수 있다", async (_, call, method, path) => {
+  const cookie = "access_token=a";
+  expect((await call({ cookie, origin: "https://evil.example" }, "7")).status).toBe(403);
+  expect((await call({}, "7")).status).toBe(401);
+  expect((await call({ cookie }, "../7")).status).toBe(404);
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  fetchMock.mockResolvedValue(reply(200, { ok: true }));
+  const response = await call({ cookie }, "7");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const [url, init] = fetchMock.mock.lastCall!;
+  expect(String(url)).toMatch(new RegExp(`/api/v1${path}$`));
+  expect(init.method).toBe(method);
+  expect(sentToken()).toBe("Bearer a");
+});
+
+test("신청자, 참가자, 내 모임은 비회원으로 읽지 않고 저장되지 않게 답한다", async () => {
+  const reads = [
+    (cookie: string) => getApplicants(get("/", cookie), meetupOf("7")),
+    (cookie: string) => getParticipants(get("/?includeCanceled=true", cookie), meetupOf("7")),
+    (cookie: string) => getMyMeetups(get("/?when=PAST&role=HOST", cookie)),
+  ];
+  for (const read of reads) expect((await read("")).status).toBe(401);
+  expect(fetchMock).not.toHaveBeenCalled();
+  fetchMock.mockImplementation(async () => reply(200, []));
+  for (const read of reads) {
+    expect((await read("access_token=a")).headers.get("cache-control")).toBe("no-store");
+  }
+  expect(fetchMock.mock.calls.map(([url]) => String(url).replace(/^.*\/api\/v1/, ""))).toEqual([
+    "/meetups/7/applications",
+    "/meetups/7/participants?includeCanceled=true",
+    "/members/me/meetups?when=PAST",
+  ]);
 });

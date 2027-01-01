@@ -5,6 +5,7 @@ import {
   type SkillLevel,
 } from "@/features/profile/profile";
 import { periodLabel } from "@/lib/korea-time";
+import { type Records, type Standing, standingOf } from "./participation";
 
 /** 높은 급수부터. 화면에는 늘 이 순서로 놓는다. */
 export const LEVELS: SkillLevel[] = ["S", "A", "B", "C", "D", "BEGINNER"];
@@ -29,6 +30,8 @@ export const levelOrder = (level: SkillLevel) => LEVELS.indexOf(level);
 export type LevelCount = { level: SkillLevel; count: number };
 /** 급수 구간 하나. `label`은 `B~C`처럼 높은 급수를 앞에 쓴다. */
 export type Slot = {
+  /** 아직 올리지 않은 미리보기와 비회원의 화면에는 없다. */
+  id?: number;
   label: string;
   capacity: number;
   seatsLeft: number;
@@ -39,6 +42,7 @@ export type Slot = {
 };
 
 export type SlotResponse = {
+  slotId?: number;
   minSkillLevel: SkillLevel;
   maxSkillLevel: SkillLevel;
   capacity: number;
@@ -66,10 +70,13 @@ export type CardResponse = {
 };
 
 /** 명세의 `MeetupDetail` 가운데 여기서 읽는 것. */
-export type MeetupResponse = CardResponse & {
+export type MeetupResponse = CardResponse & Records & {
   description?: string | null;
   host?: { nickname: string };
   myEligibility?: { applicable: boolean; reason?: string | null };
+  /** 주최자에게만 온다. */
+  pendingApplicationCount?: number | null;
+  scheduleConflict?: { kind: string; meetupId?: number | null } | null;
 };
 
 /** 목록의 카드. */
@@ -102,6 +109,14 @@ export type MemberMeetup = PublicMeetup & {
   gender: GenderCondition;
   /** 신청할 수 없는 이유. 신청할 수 있으면 `null`이다. */
   reason: string | null;
+  startAt: string;
+  areaCode: string;
+  hosting: boolean;
+  /** 내 신청이나 참가의 상태. 기록이 없으면 `null`이다. */
+  standing: Standing | null;
+  /** 이때부터 참가를 취소하면 늦은 취소다. */
+  lateFrom: string | null;
+  conflict: { message: string; meetupId: number | null } | null;
 };
 
 /** 모집 중인지. 시작 시각이 지났으면 api가 아직 마감으로 바꾸지 않았어도 끝난 글이다. */
@@ -145,7 +160,8 @@ export function toPublicMeetup(body: MeetupResponse): PublicMeetup {
   };
 }
 
-const toMemberSlot = (slot: SlotResponse): Slot => ({
+export const toSlot = (slot: SlotResponse): Slot => ({
+  id: slot.slotId,
   label: slotLabel(slot),
   capacity: slot.capacity,
   seatsLeft: slot.seatsLeft,
@@ -156,11 +172,30 @@ const toMemberSlot = (slot: SlotResponse): Slot => ({
 export function toMemberMeetup(body: MeetupResponse): MemberMeetup {
   return {
     ...toPublicMeetup(body),
-    slots: [...body.slots].sort(byLevel).map(toMemberSlot),
+    slots: [...body.slots].sort(byLevel).map(toSlot),
     hostNickname: body.host?.nickname ?? null,
     gender: body.genderCondition ?? "ANY",
     reason: body.myEligibility?.applicable ? null : (body.myEligibility?.reason ?? "UNKNOWN"),
+    startAt: body.startAt,
+    areaCode: body.area.code,
+    // 마감되거나 취소된 글은 이유가 `HOST`가 아닐 수 있다.
+    hosting: typeof body.pendingApplicationCount === "number" || body.myEligibility?.reason === "HOST",
+    standing: standingOf(body, body),
+    lateFrom: body.myParticipation?.lateCancellationFrom ?? null,
+    conflict: toConflict(body.scheduleConflict),
   };
+}
+
+function toConflict(conflict: MeetupResponse["scheduleConflict"]): MemberMeetup["conflict"] {
+  const meetupId = conflict?.meetupId ?? null;
+  switch (conflict?.kind) {
+    case "GOING":
+      return { message: "같은 시간에 가기로 한 모임이 있어요", meetupId };
+    case "APPLIED":
+      return { message: "같은 시간에 신청한 모임이 있어요", meetupId };
+    default:
+      return null;
+  }
 }
 
 export function toCard(body: CardResponse): Card {
@@ -168,7 +203,7 @@ export function toCard(body: CardResponse): Card {
     id: body.meetupId,
     period: periodLabel(body.startAt, body.endAt),
     location: locationOf(body),
-    slots: [...body.slots].sort(byLevel).map(toMemberSlot),
+    slots: [...body.slots].sort(byLevel).map(toSlot),
     composition: toComposition(body.composition),
     tag: body.forMe ? "forMe" : (body.beginnerSeatsLeft ?? 0) > 0 ? "beginner" : null,
     summary: `${TYPES[body.type]} · ${feeLabel(body.feeWon ?? null)}`,
@@ -187,6 +222,10 @@ export const seatsLabel = ({ seatsLeft }: Slot) => (seatsLeft > 0 ? `${seatsLeft
 const feeLabel = (won: number | null) =>
   won === null ? "참가비 미입력" : won === 0 ? "무료" : `${won.toLocaleString("ko-KR")}원`;
 
+/** 회원이 지금 신청할 수 있는지. */
+export const canApply = (meetup: MemberMeetup) =>
+  meetup.status === "OPEN" && !meetup.hosting && meetup.reason === null;
+
 /** 신청할 수 없는 회원에게 버튼 대신 보여줄 이유. 신청할 수 있으면 `null`이다. */
 export function blockedReason(meetup: MemberMeetup, myLevel: SkillLevel): string | null {
   // 마감된 글은 누가 보든 같은 이유를 보여준다.
@@ -194,8 +233,6 @@ export function blockedReason(meetup: MemberMeetup, myLevel: SkillLevel): string
   switch (meetup.reason) {
     case null:
       return null;
-    case "HOST":
-      return "내가 연 모임이에요";
     case "NO_SLOT_FOR_MY_LEVEL":
       return `${levelLabel(myLevel)} 급수는 모집하지 않아요`;
     case "GENDER_NOT_MATCHED":
@@ -214,7 +251,7 @@ export function blockedReason(meetup: MemberMeetup, myLevel: SkillLevel): string
 /** 내 급수가 드는데 갈 수 없는 구간의 이유. 내가 연 모임에는 적지 않는다. */
 export function slotNote(meetup: MemberMeetup, slot: Slot): string | null {
   if (!slot.myLevelInRange || slot.forMe) return null;
-  if (meetup.status !== "OPEN" || meetup.reason === "HOST") return null;
+  if (meetup.status !== "OPEN" || meetup.hosting) return null;
   if (slot.seatsLeft === 0) return "자리가 찼어요";
   return meetup.reason === "GENDER_NOT_MATCHED" ? "성별 조건이 맞지 않아요" : null;
 }

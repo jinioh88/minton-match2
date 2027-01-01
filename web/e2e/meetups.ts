@@ -4,20 +4,24 @@ import { newMember } from "./helpers";
 const API = "http://localhost:18081/api/v1";
 const DAY = 24 * 60 * 60 * 1000;
 
-async function post<T>(path: string, body: object, token?: string): Promise<T> {
+const post = <T>(path: string, body: object, token?: string) =>
+  call<T>("POST", path, token, body);
+
+async function call<T>(method: string, path: string, token?: string, body?: object): Promise<T> {
   const response = await fetch(API + path, {
-    method: "POST",
+    method,
     headers: {
       "Content-Type": "application/json",
       ...(token && { Authorization: `Bearer ${token}` }),
     },
-    body: JSON.stringify(body),
+    body: body && JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`${path} ${response.status} ${await response.text()}`);
-  return response.json() as Promise<T>;
+  const text = await response.text();
+  return (text === "" ? null : JSON.parse(text)) as T;
 }
 
-/** 급수가 B인 주최자. 화면을 거치지 않고 api로 가입한다. */
+/** 급수가 B인 회원. 화면을 거치지 않고 api로 가입한다. */
 export async function newHost(profile: object = {}) {
   const { id, nickname } = newMember();
   const { signupToken } = await post<{ signupToken: string }>("/auth/social-login", {
@@ -38,6 +42,22 @@ export async function newHost(profile: object = {}) {
   return {
     id,
     nickname,
+    apply: (meetupId: number, message: string | null = null) =>
+      post<{ applicationId: number }>(`/meetups/${meetupId}/applications`, { message }, accessToken),
+    withdraw: (meetupId: number) =>
+      call("DELETE", `/meetups/${meetupId}/applications/me`, accessToken),
+    /** 기다리는 신청을 모두 승인한다. */
+    async approveAll(meetupId: number) {
+      const path = `/meetups/${meetupId}/applications`;
+      const waiting = await call<{ applicationId: number }[]>("GET", path, accessToken);
+      for (const { applicationId } of waiting) {
+        await call("POST", `/applications/${applicationId}/approve`, accessToken);
+      }
+    },
+    setLevel: (skillLevel: string) =>
+      call("PATCH", "/members/me/profile", accessToken, { skillLevel }),
+    close: (meetupId: number) => call("POST", `/meetups/${meetupId}/close`, accessToken),
+    cancel: (meetupId: number) => call("POST", `/meetups/${meetupId}/cancel`, accessToken),
     /** 일주일 뒤 한국 시간 19시부터 22시까지의 글을 올린다. */
     async open(changes: object = {}) {
       const { meetupId } = await post<{ meetupId: number }>(
@@ -79,9 +99,17 @@ export function dateLabel(instant: string): string {
 }
 
 /** 마감, 취소, 지난 시각은 api로 만들 수 없어 테스트용 DB(`e2e/api.sh`)의 값을 바꾼다. */
-export function change(id: number, values: "status='CLOSED'" | "status='CANCELED'" | "started") {
+export function change(
+  id: number,
+  values: "status='CLOSED'" | "status='CANCELED'" | "started" | "ended",
+) {
+  const ago = (hours: number) => `now() - interval ${hours} hour`;
   const set =
-    values === "started" ? "start_at = now() - interval 1 hour, status = 'OPEN'" : values;
+    values === "started"
+      ? `start_at = ${ago(1)}, status = 'OPEN'`
+      : values === "ended"
+        ? `start_at = ${ago(5)}, end_at = ${ago(2)}, status = 'CLOSED'`
+        : values;
   execFileSync(
     "docker",
     [

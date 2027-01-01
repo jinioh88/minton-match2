@@ -20,7 +20,7 @@ test("로그인하지 않고 모집 글을 볼 수 있다", async ({ page }) => 
     "D~초심 2명 모집 2자리",
   ]);
   await expect(page.getByText("실내화를 꼭 챙겨 주세요.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "신청은 준비 중이에요" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "신청하기" })).toBeVisible();
 });
 
 test("비회원이 내려받은 내용 어디에도 주최자가 없다", async ({ page }) => {
@@ -33,7 +33,7 @@ test("비회원이 내려받은 내용 어디에도 주최자가 없다", async 
     }
   });
   await page.goto(`/m/${id}`);
-  await expect(page.getByRole("button", { name: "신청은 준비 중이에요" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "신청하기" })).toBeVisible();
   for (const path of [`/m/${id}`, `/api/meetups/${id}`, "/api/meetups"]) {
     received.push(await (await page.request.get(path)).text());
   }

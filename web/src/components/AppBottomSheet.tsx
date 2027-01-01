@@ -62,6 +62,30 @@ export function AppBottomSheet({ open, onClose, title, children, footer }: Props
   );
 }
 
+/** 꼭 읽어야 하는 결과를 알린다. */
+export function NoticeSheet({
+  open,
+  onClose,
+  title,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <AppBottomSheet
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={<AppButton onClick={onClose}>확인했어요</AppButton>}
+    >
+      {children}
+    </AppBottomSheet>
+  );
+}
+
 /** 되돌릴 수 없는 일을 확인받는다. 처리하는 동안에는 닫히지 않는다. */
 export function ConfirmSheet({
   open,

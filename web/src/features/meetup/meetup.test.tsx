@@ -184,7 +184,6 @@ test("노란색은 내가 갈 수 있는 자리에만 나온다", () => {
 });
 
 test.each([
-  ["HOST", "내가 연 모임이에요", null],
   ["NO_SLOT_FOR_MY_LEVEL", "C 급수는 모집하지 않아요", null],
   ["GENDER_NOT_MATCHED", "여성만 신청할 수 있어요", "성별 조건이 맞지 않아요"],
   ["SLOT_FULL", "B~C 자리가 모두 찼어요", "자리가 찼어요"],
