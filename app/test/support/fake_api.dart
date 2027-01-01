@@ -289,3 +289,67 @@ Map<String, dynamic> pageJson(
   List<Map<String, dynamic>> items, [
   String? nextCursor,
 ]) => {'items': items, 'nextCursor': nextCursor};
+
+/// 셔틀콕이 아닌 신청자. 급수 C, B~C 구간.
+Map<String, dynamic> applicantJson([
+  Map<String, dynamic> changes = const {},
+  Map<String, dynamic> stats = const {},
+]) => {
+  'applicationId': 7,
+  'status': 'PENDING',
+  'nickname': '유나',
+  'gender': 'FEMALE',
+  'appliedSkillLevel': 'C',
+  'currentSkillLevel': 'C',
+  'skillLevelUpdatedAt': null,
+  'slot': slotJson('C', 'B', 4, seatsLeft: 2),
+  'message': '은평구에 살아서 가까워요',
+  'appliedAt': '2026-12-30T01:00:00Z',
+  'careerMonths': null,
+  'lessonMonths': null,
+  'introduction': null,
+  'stats': {
+    'participationCount': 4,
+    'noShowCount': 1,
+    'playedTogetherCount': 2,
+    'firstTime': false,
+    'joinedAt': '2026-11-30T15:30:00Z',
+    ...stats,
+  },
+  ...changes,
+};
+
+Map<String, dynamic> participantJson(
+  String nickname, {
+  String status = 'JOINED',
+  bool late = false,
+}) => {
+  'participantId': nickname.hashCode,
+  'status': status,
+  'nickname': nickname,
+  'skillLevel': 'B',
+  'slot': slotJson('C', 'B', 4),
+  'joinedAt': '2026-12-30T01:00:00Z',
+  'endedAt': null,
+  'lateCancellation': late,
+};
+
+Map<String, dynamic> applicationJson(String status) => {
+  'applicationId': 7,
+  'status': status,
+  'slot': slotJson('C', 'B', 4),
+  'message': null,
+  'appliedAt': '2026-12-30T01:00:00Z',
+  'decidedAt': null,
+};
+
+Map<String, dynamic> participationJson(
+  String status, {
+  String lateFrom = '2026-12-30T05:00:00Z',
+}) => {
+  'participantId': 9,
+  'status': status,
+  'slot': slotJson('C', 'B', 4),
+  'joinedAt': '2026-12-30T01:00:00Z',
+  'lateCancellationFrom': lateFrom,
+};

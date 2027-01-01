@@ -22,6 +22,7 @@ Future<TestApp> pumpApp(
       'GET /api/v1/members/me': FakeApi.reply(200, profileJson()),
       'GET /api/v1/meetups': FakeApi.reply(200, pageJson([])),
       'GET /api/v1/meetups/calendar': FakeApi.reply(200, <Object>[]),
+      'GET /api/v1/members/me/meetups': FakeApi.reply(200, pageJson([])),
       ...handlers,
     },
     credentials: credentials,

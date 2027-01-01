@@ -9,6 +9,9 @@ import '../features/auth/terms_page.dart';
 import '../features/chat/chat_page.dart';
 import '../features/find/find_page.dart';
 import '../features/me/me_page.dart';
+import '../features/meetup/applicant_page.dart';
+import '../features/meetup/apply_page.dart';
+import '../features/meetup/manage_page.dart';
 import '../features/meetup/meetup_detail_page.dart';
 import '../features/meetup/meetup_form_page.dart';
 import '../features/my_meetups/my_meetups_page.dart';
@@ -48,8 +51,36 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'meetups/:id',
                     parentNavigatorKey: root,
                     builder: (context, state) => MeetupDetailPage(
-                      id: int.tryParse(state.pathParameters['id']!) ?? 0,
+                      id: _id(state, 'id'),
+                      fromManage: state.uri.queryParameters['via'] == 'manage',
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'apply',
+                        parentNavigatorKey: root,
+                        builder: (context, state) =>
+                            ApplyPage(id: _id(state, 'id')),
+                      ),
+                      GoRoute(
+                        path: 'manage',
+                        parentNavigatorKey: root,
+                        builder: (context, state) => ManagePage(
+                          id: _id(state, 'id'),
+                          fromDetail:
+                              state.uri.queryParameters['via'] == 'detail',
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: 'applicants/:applicationId',
+                            parentNavigatorKey: root,
+                            builder: (context, state) => ApplicantPage(
+                              meetupId: _id(state, 'id'),
+                              applicationId: _id(state, 'applicationId'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -109,3 +140,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+/// 주소의 번호. 숫자가 아니면 없는 번호로 본다.
+int _id(GoRouterState state, String name) =>
+    int.tryParse(state.pathParameters[name]!) ?? 0;

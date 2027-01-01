@@ -242,7 +242,7 @@ void main() {
     await tester.pumpAndSettle();
     await signUp(tester, hostName, 'C');
     await openMeetup(tester, place);
-    await waitFor(tester, find.text('내가 연 모임이에요'));
+    await waitFor(tester, find.text('모임 관리'));
     expect(find.text('은평구 $place'), findsOneWidget);
     expect(find.text('개인 · 무료 · 성별 무관'), findsOneWidget);
     expect(find.text('C 1명'), findsOneWidget);
@@ -257,7 +257,7 @@ void main() {
     await tester.pumpAndSettle();
     await openMeetup(tester, place);
     await tap(tester, '모임 보기');
-    await waitFor(tester, find.text('내가 연 모임이에요'));
+    await waitFor(tester, find.text('모임 관리'));
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
@@ -282,6 +282,175 @@ void main() {
     await tester.tap(card);
     await waitFor(tester, find.text('주최자 $hostName의 한마디'));
     expect(find.text('내 급수'), findsOneWidget);
-    expect(find.text('신청은 준비 중이에요'), findsOneWidget);
+    expect(find.text('신청하기'), findsOneWidget);
+  });
+
+  testWidgets('신청하고 승인받고 취소한 뒤 다시 신청해 거절된다', (tester) async {
+    final place = '신청$id';
+    final host = '모임장${id % 10000000}';
+    final guest = '신청자${id % 10000000}';
+    final hostToken = 'fake-${id}3';
+    final guestToken = 'fake-${id}4';
+
+    /// 로그아웃하고 이미 가입한 다른 회원으로 로그인한다.
+    Future<void> switchTo(String token) async {
+      await logout(tester);
+      kakao.token = token;
+      await tap(tester, '가입하고 시작하기');
+      await tester.tap(find.byType(KakaoLoginButton));
+      await waitFor(tester, find.text('로그아웃'));
+    }
+
+    Future<void> openMine() async {
+      await tap(tester, '내 모임');
+      final card = find.widgetWithText(MeetupCard, '은평구 $place');
+      await waitFor(tester, card);
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> back() async {
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
+
+    await start(tester);
+    await waitFor(tester, find.text('모임 찾기'));
+    await tap(tester, '내 정보');
+    if (find.text('로그아웃').evaluate().isNotEmpty) await logout(tester);
+    await tap(tester, '찾기');
+
+    kakao.token = hostToken;
+    await tester.tap(
+      find.descendant(of: find.byType(AppBar), matching: find.text('모임 열기')),
+    );
+    await tester.pumpAndSettle();
+    await signUp(tester, host, 'C');
+    await openMeetup(tester, place);
+    await waitFor(tester, find.text('모임 관리'));
+    await back();
+    await logout(tester);
+
+    // 비회원이 신청을 누르면 가입하고 보던 글로 돌아온다.
+    kakao.token = guestToken;
+    await tester.tap(await findCard(tester, place));
+    await tap(tester, '신청하기');
+    await signUp(tester, guest, 'B');
+    await waitFor(tester, find.text('주최자 $host의 한마디'));
+    await tap(tester, '신청하기');
+    await waitFor(tester, find.text('신청 보내기'));
+    await tester.enterText(find.byType(EditableText), '잘 부탁드려요');
+    await tap(tester, '신청 보내기');
+    await waitFor(tester, find.text('승인을 기다리고 있어요'));
+    await back();
+
+    await switchTo(hostToken);
+    await openMine();
+    await waitFor(tester, find.text('확인할 신청 1건'));
+    await tap(tester, guest);
+    await waitFor(tester, find.text('잘 부탁드려요'));
+    expect(find.text('첫 참여'), findsOneWidget);
+    await tap(tester, '승인');
+    await waitFor(tester, find.text('참가자 1명'));
+    expect(find.textContaining('B~C 1/'), findsOneWidget);
+    await back();
+
+    await switchTo(guestToken);
+    await tap(tester, '내 모임');
+    await waitFor(tester, find.text('참가 확정'));
+    await openMine();
+    await waitFor(tester, find.text('B 1명 · C 1명'));
+    await tap(tester, '참가 취소');
+    await tap(tester, '참가 취소하기');
+    await waitFor(tester, find.text('신청하기'));
+    expect(find.text('C 1명'), findsOneWidget);
+
+    // 참가를 취소해도 다시 신청할 수 있고, 거절되면 더는 신청할 수 없다.
+    await tap(tester, '신청하기');
+    await tap(tester, '신청 보내기');
+    await waitFor(tester, find.text('승인을 기다리고 있어요'));
+    await back();
+
+    await switchTo(hostToken);
+    await openMine();
+    await waitFor(tester, find.text('취소한 사람 1명'));
+    // 취소한 사람에도 같은 이름이 있다. 위의 신청을 누른다.
+    await tester.tap(find.text(guest).first);
+    await tester.pumpAndSettle();
+    await tap(tester, '거절');
+    await tap(tester, '거절하기');
+    await waitFor(tester, find.text('확인할 신청 0건'));
+    await back();
+
+    await switchTo(guestToken);
+    await tap(tester, '내 모임');
+    await waitFor(tester, find.text('함께하지 못해요'));
+    await openMine();
+    await waitFor(tester, find.text('이번에는 함께하지 못해요'));
+    expect(find.text('신청하기'), findsNothing);
+    await back();
+  });
+
+  testWidgets('마감한 뒤 모임을 취소하면 신청자에게 보인다', (tester) async {
+    final place = '취소$id';
+    final hostToken = 'fake-${id}5';
+    final guestToken = 'fake-${id}6';
+    Future<void> back() async {
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
+
+    await start(tester);
+    await waitFor(tester, find.text('모임 찾기'));
+    await tap(tester, '내 정보');
+    if (find.text('로그아웃').evaluate().isNotEmpty) await logout(tester);
+    await tap(tester, '찾기');
+    kakao.token = hostToken;
+    await tester.tap(
+      find.descendant(of: find.byType(AppBar), matching: find.text('모임 열기')),
+    );
+    await tester.pumpAndSettle();
+    await signUp(tester, '마감${id % 100000000}', 'C');
+    await openMeetup(tester, place);
+    await waitFor(tester, find.text('모임 관리'));
+    await back();
+    await logout(tester);
+
+    kakao.token = guestToken;
+    await tester.tap(await findCard(tester, place));
+    await tap(tester, '신청하기');
+    await signUp(tester, '대기${id % 100000000}', 'B');
+    await tap(tester, '신청하기');
+    await tap(tester, '신청 보내기');
+    await waitFor(tester, find.text('승인을 기다리고 있어요'));
+    await back();
+    await logout(tester);
+
+    kakao.token = hostToken;
+    await tap(tester, '가입하고 시작하기');
+    await tester.tap(find.byType(KakaoLoginButton));
+    await waitFor(tester, find.text('로그아웃'));
+    await tap(tester, '내 모임');
+    await tap(tester, '은평구 $place');
+    await tap(tester, '모집 마감하기');
+    await tap(tester, '마감하기');
+    await waitFor(tester, find.text('모집을 마감했어요'));
+    expect(find.text('모집 마감하기'), findsNothing);
+    expect(find.text('확인할 신청 1건'), findsOneWidget);
+    await tap(tester, '모임 취소하기');
+    expect(find.textContaining('기다리는 신청 1건도 함께 취소되고'), findsOneWidget);
+    await tap(tester, '모임 취소하기');
+    await waitFor(tester, find.text('취소된 모임이에요'));
+    await back();
+    await logout(tester);
+
+    kakao.token = guestToken;
+    await tap(tester, '가입하고 시작하기');
+    await tester.tap(find.byType(KakaoLoginButton));
+    await waitFor(tester, find.text('로그아웃'));
+    await tap(tester, '내 모임');
+    await waitFor(tester, find.text('취소된 모임'));
+    await tap(tester, '은평구 $place');
+    await waitFor(tester, find.text('주최자가 모임을 취소했어요'));
   });
 }

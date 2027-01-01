@@ -46,7 +46,7 @@ void main() {
       '2자리',
       '주최자의 한마디',
       '실내화만 챙겨 오세요',
-      '신청은 준비 중이에요',
+      '신청하기',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
@@ -69,11 +69,11 @@ void main() {
     expect(find.text('내 급수'), findsOneWidget);
     expect(find.text('주최자 재훈의 한마디'), findsOneWidget);
     expect(find.text('개인 · 8,000원 · 성별 무관 · 남복 · 혼복'), findsOneWidget);
-    expect(find.text('신청은 준비 중이에요'), findsOneWidget);
+    expect(find.text('신청하기'), findsOneWidget);
   });
 
   final blocked = {
-    'HOST': '내가 연 모임이에요',
+    'HOST': '모임 관리',
     'NO_SLOT_FOR_MY_LEVEL': 'C 급수는 모집하지 않아요',
     'GENDER_NOT_MATCHED': '남성만 신청할 수 있어요',
     'SLOT_FULL': 'B~C 자리가 모두 찼어요',

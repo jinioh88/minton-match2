@@ -23,6 +23,16 @@ final sessionStatusProvider = Provider<SessionStatus>(
   },
 );
 
+/// 로그아웃한 횟수. 앞사람에게 보여준 내용을 다음 사람에게 보여주지 않으려고 쓴다.
+final logoutCountProvider = NotifierProvider<LogoutCount, int>(LogoutCount.new);
+
+class LogoutCount extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void add() => state++;
+}
+
 class Session extends Notifier<Credentials?> {
   @override
   Credentials? build() => ref.read(initialCredentialsProvider);
@@ -37,6 +47,7 @@ class Session extends Notifier<Credentials?> {
 
   Future<void> clear() async {
     state = null;
+    ref.read(logoutCountProvider.notifier).add();
     await ref.read(credentialStorageProvider).delete();
   }
 }

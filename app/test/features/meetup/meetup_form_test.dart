@@ -138,7 +138,7 @@ void main() {
       'description': '반가워요',
     });
     expect(find.text('모임을 열었어요'), findsOneWidget);
-    expect(find.text('내가 연 모임이에요'), findsOneWidget);
+    expect(find.text('모임 관리'), findsOneWidget);
 
     // 뒤로 가면 새로 불러온 찾기가 나오고, 다시 열면 비어 있다.
     await tester.tap(find.byType(BackButton));
@@ -247,7 +247,7 @@ void main() {
     app.api.handlers[_create] = _conflict('MEETUP_DUPLICATED', '이미 있어요', 7);
     await tapText(tester, '모집 시작하기');
     expect(find.text('모임을 열었어요'), findsOneWidget);
-    expect(find.text('내가 연 모임이에요'), findsOneWidget);
+    expect(find.text('모임 관리'), findsOneWidget);
   });
 
   testWidgets('같은 시각과 장소의 다른 글이 있으면 확인받고 연다', (tester) async {
@@ -265,7 +265,7 @@ void main() {
 
     await tapText(tester, '모집 시작하기');
     await tapText(tester, '모임 보기');
-    expect(find.text('내가 연 모임이에요'), findsOneWidget);
+    expect(find.text('모임 관리'), findsOneWidget);
     expect(find.text('모임을 열었어요'), findsNothing);
   });
 

@@ -8,7 +8,9 @@ import '../../components/app_button.dart';
 import '../../components/app_chip.dart';
 import '../../components/empty_state.dart';
 import '../../components/page_layout.dart';
+import '../../components/paged_list.dart';
 import '../../core/api/api_exception.dart';
+import '../meetup/meetup.dart';
 import '../meetup/meetup_card.dart';
 import '../meetup/meetup_filter.dart';
 import '../meetup/meetup_form_page.dart';
@@ -78,74 +80,28 @@ class _MeetupList extends ConsumerWidget {
     };
     final error = list.isLoading ? null : list.error;
 
-    final leading = <Widget>[
-      if (error != null)
-        LoadError(
-          message: errorMessage(error),
-          onRetry: () => ref.invalidate(meetupListProvider),
-        )
-      else if (pages == null)
-        const AppLoading()
-      else if (pages.items.isEmpty && pages.nextCursor == null)
-        _Empty(filtered: !filter.isEmpty),
-    ];
-    final items = pages?.items ?? const [];
-    final hasMore = pages?.nextCursor != null;
-
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.xl,
-        AppSpace.sm,
-        AppSpace.xl,
-        AppSpace.xxl,
+    return PagedList(
+      leading: [
+        if (error != null)
+          LoadError(
+            message: errorMessage(error),
+            onRetry: () => ref.invalidate(meetupListProvider),
+          )
+        else if (pages == null)
+          const AppLoading()
+        else if (pages.items.isEmpty && pages.nextCursor == null)
+          _Empty(filtered: !filter.isEmpty),
+      ],
+      items: pages?.items ?? const <Meetup>[],
+      hasMore: pages?.nextCursor != null,
+      moreError: pages?.moreError,
+      onLoadMore: () => ref.read(meetupListProvider.notifier).loadMore(),
+      itemBuilder: (context, meetup) => MeetupCard(
+        meetup: meetup,
+        onTap: () => context.go(AppRoutes.meetup(meetup.id!)),
       ),
-      itemCount: leading.length + items.length + (hasMore ? 1 : 0),
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
-      itemBuilder: (context, index) {
-        if (index < leading.length) return leading[index];
-        final i = index - leading.length;
-        if (i < items.length) {
-          final meetup = items[i];
-          return MeetupCard(
-            meetup: meetup,
-            onTap: () => context.go(AppRoutes.meetup(meetup.id!)),
-          );
-        }
-        void loadMore() => ref.read(meetupListProvider.notifier).loadMore();
-        return pages!.moreError == null
-            // 이어 붙인 목록마다 새로 만들어야 다음 쪽을 다시 부른다.
-            ? _MoreLoader(key: ObjectKey(items), onVisible: loadMore)
-            : LoadError(
-                message: errorMessage(pages.moreError!),
-                onRetry: loadMore,
-              );
-      },
     );
   }
-}
-
-/// 목록 끝에 다가오면 다음 쪽을 부른다.
-class _MoreLoader extends StatefulWidget {
-  const _MoreLoader({required this.onVisible, super.key});
-
-  final VoidCallback onVisible;
-
-  @override
-  State<_MoreLoader> createState() => _MoreLoaderState();
-}
-
-class _MoreLoaderState extends State<_MoreLoader> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onVisible();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => const AppLoading();
 }
 
 class _Empty extends ConsumerWidget {

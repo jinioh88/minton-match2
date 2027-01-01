@@ -2,6 +2,7 @@ import 'package:minton_design_tokens/tokens.dart';
 
 import '../../core/korea_time.dart';
 import '../../core/reference/reference_data.dart';
+import 'participation.dart';
 
 /// 모집 글은 오늘부터 이만큼 뒤까지 올리고 찾는다.
 const maxMeetupDays = 60;
@@ -61,6 +62,7 @@ enum IneligibleReason {
   notOpen('NOT_OPEN'),
 
   /// 이 앱이 모르는 값. 서버가 나중에 이유를 더해도 화면이 열려야 한다.
+  /// 이미 신청했거나 거절된 것은 이유 대신 내 상태([MyStanding])로 보여주므로 여기에 두지 않는다.
   unknown('');
 
   const IneligibleReason(this.apiName);
@@ -79,10 +81,23 @@ class MeetupSlot {
     required this.low,
     required this.capacity,
     required this.seatsLeft,
+    this.id,
     this.forMe = false,
     this.myLevelInRange = false,
   });
 
+  factory MeetupSlot.fromJson(Map<String, dynamic> json) => MeetupSlot(
+    id: json['slotId'] as int,
+    high: GradeApi.parse(json['maxSkillLevel'] as String),
+    low: GradeApi.parse(json['minSkillLevel'] as String),
+    capacity: json['capacity'] as int,
+    seatsLeft: json['seatsLeft'] as int,
+    forMe: json['forMe'] == true,
+    myLevelInRange: json['myLevelInRange'] == true,
+  );
+
+  /// 아직 올리지 않은 미리보기에는 없다.
+  final int? id;
   final Grade high;
   final Grade low;
   final int capacity;
@@ -134,15 +149,7 @@ class Meetup {
       area: Area.fromJson(json['area'] as Map<String, dynamic>),
       placeName: json['placeName'] as String,
       slots: [
-        for (final slot in _maps(json['slots']))
-          MeetupSlot(
-            high: GradeApi.parse(slot['maxSkillLevel'] as String),
-            low: GradeApi.parse(slot['minSkillLevel'] as String),
-            capacity: slot['capacity'] as int,
-            seatsLeft: slot['seatsLeft'] as int,
-            forMe: slot['forMe'] == true,
-            myLevelInRange: slot['myLevelInRange'] == true,
-          ),
+        for (final slot in _maps(json['slots'])) MeetupSlot.fromJson(slot),
       ],
       composition: [
         for (final item in _maps(json['composition']))
@@ -199,11 +206,17 @@ class MeetupDetail {
     this.reason,
     this.description,
     this.hostNickname,
+    this.application,
+    this.participation,
+    this.pendingCount,
+    this.conflict,
   });
 
   factory MeetupDetail.fromJson(Map<String, dynamic> json) {
     final eligibility = json['myEligibility'] as Map<String, dynamic>;
     final reason = eligibility['reason'];
+    final application = json['myApplication'] as Map<String, dynamic>?;
+    final participation = json['myParticipation'] as Map<String, dynamic>?;
     return MeetupDetail(
       meetup: Meetup.fromJson(json),
       applicable: eligibility['applicable'] as bool,
@@ -216,6 +229,16 @@ class MeetupDetail {
       description: json['description'] as String?,
       hostNickname:
           (json['host'] as Map<String, dynamic>?)?['nickname'] as String?,
+      application: application == null
+          ? null
+          : ApplicationStatus.fromApi(application['status']),
+      participation: participation == null
+          ? null
+          : MyParticipation.fromJson(participation),
+      pendingCount: json['pendingApplicationCount'] as int?,
+      conflict: ScheduleConflict.fromJson(
+        json['scheduleConflict'] as Map<String, dynamic>?,
+      ),
     );
   }
 
@@ -226,6 +249,29 @@ class MeetupDetail {
 
   /// 비회원에게는 오지 않는다.
   final String? hostNickname;
+
+  /// 내 신청과 참가의 가장 최근 기록.
+  final ApplicationStatus? application;
+  final MyParticipation? participation;
+
+  /// 확인할 신청 수. 주최자에게만 온다.
+  final int? pendingCount;
+  final ScheduleConflict? conflict;
+
+  /// 마감되거나 취소된 글은 이유가 [IneligibleReason.host]가 아닐 수 있다.
+  bool get hosting => pendingCount != null || reason == IneligibleReason.host;
+
+  /// 내 급수가 드는 구간.
+  MeetupSlot? get mySlot =>
+      meetup.slots.where((slot) => slot.myLevelInRange).firstOrNull;
+
+  MyStanding? standing(DateTime now) => standingOf(
+    application: application,
+    participation: participation?.status,
+    start: meetup.start,
+    end: meetup.end,
+    now: now,
+  );
 }
 
 String feeLabel(int? won) => switch (won) {

@@ -4,27 +4,163 @@ import 'package:material_ui/material_ui.dart';
 import 'package:minton_design_tokens/tokens.dart';
 
 import '../../app/routes.dart';
+import '../../components/app_bottom_sheet.dart';
 import '../../components/app_button.dart';
+import '../../components/app_toast.dart';
 import '../../components/empty_state.dart';
 import '../../components/page_layout.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/auth/session.dart';
+import '../../core/korea_time.dart';
 import '../profile/profile_repository.dart';
+import 'apply_page.dart';
 import 'grade_line.dart';
 import 'meetup.dart';
+import 'meetup_action.dart';
+import 'meetup_filter.dart';
 import 'meetup_repository.dart';
+import 'participation.dart';
+import 'participation_repository.dart';
 import 'slot_row.dart';
 
 /// 모집 글 상세(A02).
-class MeetupDetailPage extends ConsumerWidget {
-  const MeetupDetailPage({required this.id, super.key});
+class MeetupDetailPage extends ConsumerStatefulWidget {
+  const MeetupDetailPage({
+    required this.id,
+    this.fromManage = false,
+    super.key,
+  });
 
   static const _title = '모집 글';
 
   final int id;
 
+  /// 모임 관리에서 열었으면 `모임 관리`는 그 화면으로 돌아간다.
+  final bool fromManage;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MeetupDetailPage> createState() => _MeetupDetailPageState();
+}
+
+class _MeetupDetailPageState extends ConsumerState<MeetupDetailPage>
+    with MeetupAction {
+  static const _title = MeetupDetailPage._title;
+
+  int get id => widget.id;
+  DateTime get _now => toKorea(ref.read(clockProvider)());
+
+  Future<void> _withdraw(Meetup meetup) async {
+    final confirmed = await showConfirmSheet(
+      context,
+      title: '신청을 취소할까요?',
+      message: meetup.status == MeetupStatus.open
+          ? '자리가 남아 있으면 다시 신청할 수 있어요'
+          : _noReapply,
+      confirmLabel: '신청 취소하기',
+    );
+    if (!confirmed || !mounted) return;
+    final done = await act(
+      'withdraw',
+      id,
+      send: () => ref.read(participationRepositoryProvider).withdraw(id),
+      failTitle: '취소하지 못했어요',
+      doneCodes: const {'APPLICATION_NOT_FOUND'},
+    );
+    if (done && mounted) showAppToast(context, '신청을 취소했어요');
+  }
+
+  Future<void> _leave(Meetup meetup, MyParticipation participation) async {
+    final confirmed = await showConfirmSheet(
+      context,
+      title: '참가를 취소할까요?',
+      message: [
+        _now.isBefore(participation.lateFrom)
+            ? '지금 취소하면 늦은 취소로 기록되지 않아요.'
+            : '시작까지 24시간이 남지 않아 늦은 취소로 기록돼요.',
+        meetup.status == MeetupStatus.open ? '자리는 다른 사람에게 열려요' : _noReapply,
+      ].join(' '),
+      confirmLabel: '참가 취소하기',
+    );
+    if (!confirmed || !mounted) return;
+    // 답을 놓친 뒤 다시 보냈을 때는 응답이 없으므로 보낸 시각으로 판단한다.
+    var late = !_now.isBefore(participation.lateFrom);
+    final done = await act(
+      'leave',
+      id,
+      send: () async =>
+          late = await ref.read(participationRepositoryProvider).leave(id),
+      failTitle: '취소하지 못했어요',
+      doneCodes: const {'PARTICIPATION_NOT_FOUND'},
+    );
+    if (done && mounted) {
+      showAppToast(context, '참가를 취소했어요${late ? '. 늦은 취소로 기록됐어요' : ''}');
+    }
+  }
+
+  /// 그 모임의 날짜와 동네로 찾는다. 날짜가 지났으면 동네만 고른다.
+  void _findSimilar(Meetup meetup) {
+    final day = dayOf(meetup.start);
+    final filter = MeetupFilter(areaCodes: {meetup.area.code});
+    ref
+        .read(chosenFilterProvider.notifier)
+        .set(
+          day.isBefore(dayOf(_now))
+              ? filter
+              : filter.withDate(DateChoice.day, day),
+        );
+    context.go(AppRoutes.find);
+  }
+
+  void _manage() {
+    if (widget.fromManage) {
+      context.pop();
+    } else {
+      context.push(AppRoutes.manage(id, fromDetail: true));
+    }
+  }
+
+  Widget? _footer(MeetupDetail detail, Grade? myGrade) {
+    if (detail.hosting) return AppButton(label: '모임 관리', onPressed: _manage);
+    final meetup = detail.meetup;
+    if (meetup.status == MeetupStatus.canceled) return _otherMeetups(context);
+    switch (detail.standing(_now)) {
+      case MyStanding.pending:
+        return AppButton(
+          label: '신청 취소',
+          kind: AppButtonKind.danger,
+          loading: acting != null,
+          onPressed: () => _withdraw(meetup),
+        );
+      case MyStanding.joined:
+        return AppButton(
+          label: '참가 취소',
+          kind: AppButtonKind.danger,
+          loading: acting != null,
+          onPressed: () => _leave(meetup, detail.participation!),
+        );
+      case MyStanding.rejected:
+        return AppButton(
+          label: '비슷한 모임 보기',
+          onPressed: () => _findSimilar(meetup),
+        );
+      case MyStanding.expired ||
+          MyStanding.applicationCanceledByHost ||
+          MyStanding.participationCanceledByHost:
+        return _otherMeetups(context);
+      case MyStanding.playing || MyStanding.played || MyStanding.unknown:
+        return null;
+      case MyStanding.withdrawn || MyStanding.left || null:
+        return AppButton(
+          label: applyLabel(detail, myGrade),
+          onPressed: canStartApply(detail)
+              ? () => startApply(context, ref, id)
+              : null,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final detail = ref.watch(meetupDetailProvider(id));
     final myGrade = ref.watch(sessionStatusProvider) == SessionStatus.member
         ? ref.watch(myProfileProvider).value?.grade
@@ -62,11 +198,9 @@ class MeetupDetailPage extends ConsumerWidget {
       AsyncValue(:final value?) => PageLayout(
         title: _title,
         onRefresh: refresh,
-        footer: value.meetup.status == MeetupStatus.canceled
-            ? _otherMeetups(context)
-            // 신청(S07)이 생기면 신청할 수 있을 때의 동작을 넣는다.
-            : AppButton(label: applyLabel(value, myGrade), onPressed: null),
-        children: _content(value),
+        error: actionError,
+        footer: _footer(value, myGrade),
+        children: _content(value, _now),
       ),
       _ => const _Loading(),
     };
@@ -75,21 +209,30 @@ class MeetupDetailPage extends ConsumerWidget {
   static Widget _otherMeetups(BuildContext context) =>
       AppButton(label: '다른 모임 보기', onPressed: () => context.go(AppRoutes.find));
 
-  static List<Widget> _content(MeetupDetail detail) {
+  static List<Widget> _content(MeetupDetail detail, DateTime now) {
     final meetup = detail.meetup;
     final canceled = meetup.status == MeetupStatus.canceled;
     final description = detail.description?.trim() ?? '';
+    final standing = detail.standing(now);
+    // 취소된 글에서는 거절된 신청 같은 지난 일보다 취소됐다는 것이 먼저다.
+    final (title, message) = canceled && !(standing?.canceledByHost ?? false)
+        ? ('취소된 모임이에요', null)
+        : (standing?.title, standing?.message);
     return [
-      if (canceled) ...[
-        Semantics(
-          header: true,
-          child: const Text('취소된 모임이에요', style: AppText.display),
-        ),
-        const SizedBox(height: AppSpace.md),
+      if (title != null) ...[
+        Semantics(header: true, child: Text(title, style: AppText.display)),
+        if (message != null) ...[
+          const SizedBox(height: AppSpace.xs),
+          Text(
+            message,
+            style: AppText.body.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
+        const SizedBox(height: AppSpace.lg),
       ],
       Text(
         meetup.period,
-        style: canceled ? AppText.cardTitle : AppText.display,
+        style: title == null ? AppText.display : AppText.cardTitle,
       ),
       const SizedBox(height: AppSpace.xs),
       Text(meetup.location, style: AppText.body),
@@ -156,17 +299,25 @@ String? _blockedReason(MeetupDetail detail, MeetupSlot slot) {
       : null;
 }
 
+const _noReapply = '모집이 마감돼 다시 신청할 수 없어요';
+
+/// 신청을 시작할 수 있는지. 비회원은 가입한 뒤에 조건을 확인한다.
+bool canStartApply(MeetupDetail detail) =>
+    detail.meetup.status == MeetupStatus.open &&
+    (detail.applicable ||
+        detail.reason == IneligibleReason.notLoggedIn ||
+        detail.reason == IneligibleReason.profileRequired);
+
 /// 아래 버튼의 글자.
 String applyLabel(MeetupDetail detail, Grade? myGrade) {
   final meetup = detail.meetup;
   // 마감된 글은 누가 보든 같은 이유를 보여준다.
   if (meetup.status != MeetupStatus.open) return '모집이 끝났어요';
-  final mine = meetup.slots.where((slot) => slot.myLevelInRange).firstOrNull;
+  final mine = detail.mySlot;
   return switch (detail.reason) {
     null ||
     IneligibleReason.notLoggedIn ||
-    IneligibleReason.profileRequired => '신청은 준비 중이에요',
-    IneligibleReason.host => '내가 연 모임이에요',
+    IneligibleReason.profileRequired => '신청하기',
     IneligibleReason.noSlotForMyLevel =>
       myGrade == null ? '내 급수는 모집하지 않아요' : '${myGrade.label} 급수는 모집하지 않아요',
     IneligibleReason.genderNotMatched =>
@@ -176,7 +327,8 @@ String applyLabel(MeetupDetail detail, Grade? myGrade) {
     IneligibleReason.slotFull =>
       mine == null ? '자리가 모두 찼어요' : '${mine.label} 자리가 모두 찼어요',
     IneligibleReason.notOpen => '모집이 끝났어요',
-    IneligibleReason.unknown => '지금은 신청할 수 없어요',
+    // 내가 연 모임은 `모임 관리`가 나오므로 여기까지 오지 않는다.
+    IneligibleReason.host || IneligibleReason.unknown => '지금은 신청할 수 없어요',
   };
 }
 
