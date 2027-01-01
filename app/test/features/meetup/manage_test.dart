@@ -250,10 +250,102 @@ void main() {
     await tapText(tester, '유나');
     await tapText(tester, '승인');
     expect(find.text('승인하지 못했어요'), findsOneWidget);
+    // 답을 놓친 적이 없으면 승인됐는지 따로 묻지 않는다.
+    expect(
+      server.app.api
+          .of(_applicants)
+          .where(
+            (request) => request.options.queryParameters['status'] != null,
+          ),
+      isEmpty,
+    );
     await tapText(tester, '확인했어요');
     expect(find.text('모임 관리'), findsOneWidget);
     expect(find.text('아직 확인할 신청이 없어요'), findsOneWidget);
     expect(find.text('유나 님을 승인했어요'), findsNothing);
+  });
+
+  group('승인의 답을 받지 못한 뒤 다시 누르면', () {
+    const offline = '인터넷 연결을 확인하고 다시 시도해 주세요';
+
+    /// 첫 승인은 답이 끊기고, 다음부터는 이미 처리한 신청이라고 답한다.
+    Future<_Server> lose(
+      WidgetTester tester, {
+      required Handler approved,
+    }) async {
+      final server = _Server();
+      var tries = 0;
+      await server.open(
+        tester,
+        handlers: {
+          _applicants: (request) async =>
+              request.options.queryParameters['status'] == 'APPROVED'
+              ? await approved(request)
+              : (200, server.applicants),
+          _approve: (request) {
+            server.applicants = [];
+            return tries++ == 0
+                ? FakeApi.offline()(request)
+                : FakeApi.error(409, 'APPLICATION_NOT_PENDING', '이미 처리한 신청이에요')(
+                    request,
+                  );
+          },
+        },
+      );
+      await tapText(tester, '유나');
+      await tapText(tester, '승인');
+      expect(find.text(offline), findsOneWidget);
+      await tapText(tester, '승인');
+      return server;
+    }
+
+    testWidgets('승인돼 있으면 성공으로 보여준다', (tester) async {
+      await lose(
+        tester,
+        approved: FakeApi.reply(200, [
+          applicantJson({'applicationId': 3, 'status': 'APPROVED'}),
+          applicantJson({'status': 'APPROVED'}),
+        ]),
+      );
+      expect(find.text('승인하지 못했어요'), findsNothing);
+      expect(find.text('유나 님을 승인했어요'), findsOneWidget);
+      expect(find.text('모임 관리'), findsOneWidget);
+      expect(find.text('아직 확인할 신청이 없어요'), findsOneWidget);
+    });
+
+    testWidgets('신청자가 취소했으면 이유를 알린다', (tester) async {
+      // 닉네임이 같아도 다른 신청이면 승인된 것이 아니다.
+      await lose(
+        tester,
+        approved: FakeApi.reply(200, [
+          applicantJson({'applicationId': 3, 'status': 'APPROVED'}),
+        ]),
+      );
+      expect(find.text('승인하지 못했어요'), findsOneWidget);
+      expect(find.text('이미 처리한 신청이에요'), findsOneWidget);
+      await tapText(tester, '확인했어요');
+      expect(find.text('유나 님을 승인했어요'), findsNothing);
+      expect(find.text('모임 관리'), findsOneWidget);
+    });
+
+    testWidgets('확인하지 못하면 다시 누를 수 있다', (tester) async {
+      var checks = 0;
+      final server = await lose(
+        tester,
+        approved: (request) => checks++ == 0
+            ? FakeApi.offline()(request)
+            : FakeApi.reply(200, [
+                applicantJson({'status': 'APPROVED'}),
+              ])(request),
+      );
+      expect(find.text(offline), findsOneWidget);
+      expect(find.text('승인하지 못했어요'), findsNothing);
+      expect(find.text('유나 님을 승인했어요'), findsNothing);
+      expect(_enabled(tester, '승인'), isTrue);
+      await tapText(tester, '승인');
+      expect(find.text('유나 님을 승인했어요'), findsOneWidget);
+      expect(server.app.api.of(_approve), hasLength(3));
+    });
   });
 
   testWidgets('서버가 바빠 처리하지 못했으면 그 자리에서 다시 누른다', (tester) async {

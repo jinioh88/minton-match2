@@ -39,6 +39,18 @@ class ParticipationRepository {
     ];
   }
 
+  /// 이 신청이 승인됐는지. 승인된 뒤 참가를 취소했어도 `true`다.
+  Future<bool> isApproved(int meetupId, int applicationId) async {
+    final json = await _api.request(
+      'GET',
+      '$_meetups/$meetupId/applications',
+      query: {'status': 'APPROVED'},
+    );
+    return (json! as List).cast<Map<String, dynamic>>().any(
+      (item) => item['applicationId'] == applicationId,
+    );
+  }
+
   Future<void> approve(int applicationId) =>
       _api.request('POST', '$_applications/$applicationId/approve');
 

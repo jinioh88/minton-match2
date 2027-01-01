@@ -45,6 +45,11 @@ class _ApplicantPageState extends ConsumerState<ApplicantPage>
     send: () => ref
         .read(participationRepositoryProvider)
         .approve(applicant.applicationId),
+    // 신청자가 취소했을 때도 같은 오류가 와서, 정말 승인됐는지 확인한다.
+    doneCodes: const {'APPLICATION_NOT_PENDING'},
+    confirmDone: () => ref
+        .read(participationRepositoryProvider)
+        .isApproved(widget.meetupId, applicant.applicationId),
   );
 
   Future<void> _reject(Applicant applicant) async {
@@ -72,12 +77,16 @@ class _ApplicantPageState extends ConsumerState<ApplicantPage>
     required String failTitle,
     required String done,
     required Future<void> Function() send,
+    Set<String> doneCodes = const {},
+    Future<bool> Function()? confirmDone,
   }) async {
     final decided = await act(
       name,
       widget.meetupId,
       send: send,
       failTitle: failTitle,
+      doneCodes: doneCodes,
+      confirmDone: confirmDone,
     );
     if (!mounted || actionError != null) return;
     if (decided) showAppToast(context, done);
