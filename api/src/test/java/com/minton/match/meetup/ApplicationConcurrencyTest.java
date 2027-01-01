@@ -181,7 +181,9 @@ class ApplicationConcurrencyTest {
     @Test
     @DisplayName("서로 다른 글의 승인이 연결 수보다 많이 몰려도 모두 처리된다")
     void manyApprovalsAcrossMeetups() throws Exception {
-        // 연결 풀은 기본 10개다. 승인 하나가 연결을 둘 쥐면 이만큼 몰렸을 때 서로 기다리다 30초 뒤 모두 실패한다.
+        // 연결 풀은 기본 10개다. 승인 하나가 연결을 둘 쥐면 이만큼 몰렸을 때 서로 기다리다 모두 실패할 수 있다.
+        // 다만 타이밍에 따라 마르지 않을 수도 있어 이 테스트만으로는 그 결함을 지키지 못한다.
+        // 확실하게 지키는 것은 ConnectionUseTest(연결 풀을 하나로 줄여 확인)다.
         // 한 사람이 올릴 수 있는 모집 중인 글은 10개까지라(D30) 주최자를 둘로 나눈다
         int perHost = 6;
         List<String> hostTokens = List.of(
@@ -207,7 +209,7 @@ class ApplicationConcurrencyTest {
         List<Integer> statuses = inParallel(approvals);
 
         assertThat(statuses)
-                .describedAs("서로 다른 글이라 모두 승인돼야 한다. 연결을 둘 쥐면 여기서 30초 뒤 500이 난다")
+                .describedAs("서로 다른 글이라 모두 승인돼야 한다")
                 .allMatch(status -> status == 200);
     }
 
