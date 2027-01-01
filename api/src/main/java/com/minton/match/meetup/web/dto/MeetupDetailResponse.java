@@ -6,7 +6,9 @@ import com.minton.match.meetup.domain.MatchType;
 import com.minton.match.meetup.domain.Meetup;
 import com.minton.match.meetup.domain.MeetupStatus;
 import com.minton.match.meetup.domain.MeetupType;
+import com.minton.match.meetup.service.MeetupView;
 import com.minton.match.meetup.service.MeetupViewer;
+import com.minton.match.meetup.service.MyMeetupState;
 import com.minton.match.member.web.dto.AreaResponse;
 import java.time.Instant;
 import java.util.List;
@@ -17,6 +19,7 @@ import java.util.List;
  * <p>카드에 설명, 주최자, 신청 가능 여부를 더한 것이다. 공유 페이지도 같은 응답을 쓰고, 비회원에게는 {@code host}가 빠진다(B5, L8).
  *
  * <p>취소된 글은 일시와 장소까지만 보여준다(D31). 급수 구성은 비우고 설명과 주최자는 넣지 않는다.
+ * 다만 <b>내 신청과 내 참가는 취소된 글에서도 들어간다</b> — 화면이 "주최자가 취소했어요"를 설명해야 한다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record MeetupDetailResponse(
@@ -38,9 +41,15 @@ public record MeetupDetailResponse(
         String description,
         MeetupHostResponse host,
         MeetupEligibilityResponse myEligibility,
-        Instant createdAt) {
+        Instant createdAt,
+        MyApplicationResponse myApplication,
+        MyParticipationResponse myParticipation,
+        Integer pendingApplicationCount,
+        ScheduleConflictResponse scheduleConflict) {
 
-    public static MeetupDetailResponse of(Meetup meetup, MeetupViewer viewer, boolean profileRequired) {
+    public static MeetupDetailResponse of(
+            MeetupView view, MeetupViewer viewer, boolean profileRequired, MyMeetupState myState) {
+        Meetup meetup = view.meetup();
         boolean canceled = meetup.status() == MeetupStatus.CANCELED;
         return new MeetupDetailResponse(
                 meetup.id(),
@@ -50,17 +59,21 @@ public record MeetupDetailResponse(
                 meetup.endAt(),
                 AreaResponse.from(meetup.area()),
                 meetup.placeName(),
-                MeetupCardResponse.slots(meetup, viewer),
-                SkillCompositionResponse.of(meetup),
-                meetup.isBeginnerWelcome(),
-                meetup.beginnerSeatsLeft(),
-                MeetupCardResponse.forMe(meetup, viewer),
+                MeetupCardResponse.slots(view, viewer),
+                SkillCompositionResponse.of(view),
+                view.beginnerWelcome(),
+                view.beginnerSeatsLeft(),
+                MeetupCardResponse.forMe(view, viewer),
                 meetup.genderCondition(),
                 MeetupCardResponse.matchTypes(meetup),
                 meetup.feeWon(),
                 canceled ? null : meetup.description(),
                 canceled ? null : MeetupHostResponse.of(meetup, viewer),
-                MeetupEligibilityResponse.of(meetup, viewer, profileRequired),
-                meetup.createdAt());
+                MeetupEligibilityResponse.of(view, viewer, profileRequired, myState),
+                meetup.createdAt(),
+                MyApplicationResponse.of(myState.application(), view),
+                MyParticipationResponse.of(myState.participation(), view),
+                myState.pendingApplicationCount(),
+                ScheduleConflictResponse.of(myState.conflict()));
     }
 }

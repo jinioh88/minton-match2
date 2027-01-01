@@ -6,10 +6,11 @@ info:
   description: |
     배드민턴 매칭 서비스 API.
 
-    **상태: 구현 완료 (2026-12-30).** 아래 범위는 백엔드에 구현되어 있고 자동 테스트로 확인했다.
+    **상태: 구현 완료 (2027-01-01).** 아래 범위는 백엔드에 구현되어 있고 자동 테스트로 확인했다.
 
     들어 있는 범위는 S01 일부(카카오 가입과 로그인), S02(프로필),
-    S03~S06(모집 글 올리기, 찾기, 상세, 공유)다.
+    S03~S06(모집 글 올리기, 찾기, 상세, 공유),
+    S07·S08(신청과 승인), S10(참가 취소), S11 일부(마감과 취소), S12(내 모임)다.
     네이버, 구글, Apple, Facebook은 다음 주 이후에 추가한다.
 
     ## 규칙
@@ -36,8 +37,8 @@ info:
       `dateFrom`, `dateTo`, 달력의 `date`는 한국 시간(`Asia/Seoul`)의 날짜다 (D28).
     - 돈은 원 단위 정수다. **`0`은 무료, `null`은 주최자가 적지 않은 것이다** (D21).
     - 급수 구간(`slot`)은 모집 글을 만들 때 한 번에 정한다. 나중에 더하거나 고치는 것은 S11이다.
-    - 신청과 승인(S07, S08)은 아직 없다. `takenCount`는 늘 `0`이고,
-      상세의 `myEligibility`는 **신청 버튼을 보일지 판단하는 용도**다.
+    - `takenCount`는 승인되어 참가 중인 인원이다. 남은 자리와 `초보 환영` 배지, `내 급수만` 필터가
+      모두 이 값을 따른다.
     - 비회원은 목록과 상세, 급수 구성까지 볼 수 있다. **주최자, 신청자, 참가자가 누구인지는 보이지 않는다**
       (B5, L8). 비회원 응답에는 `host`가 아예 들어가지 않는다.
     - **조회 세 곳(목록, 달력, 상세)은 선택 인증이다.** 토큰 없이도 되고, 보내면 응답이 달라진다
@@ -67,7 +68,11 @@ tags:
   - name: member
     description: 회원과 프로필 (S02)
   - name: meetup
-    description: 모집 글 (S03~S06)
+    description: 모집 글 (S03~S06, S11 일부)
+  - name: application
+    description: 신청과 승인 (S07, S08)
+  - name: participation
+    description: 참가와 참가 취소 (S10)
   - name: reference
     description: 급수와 동네처럼 앱이 화면에 쓰는 고정 목록
 
@@ -770,7 +775,7 @@ paths:
           |---|---|
           | `status` | `CANCELED` |
           | 일시, 장소, 유형, 참가비, 조건 | 그대로 준다 |
-          | `slots` | 그대로 준다. `takenCount`는 `0`이고 `seatsLeft`도 `0`이다 |
+          | `slots` | 그대로 준다. 참가가 모두 취소되므로 `takenCount`는 `0`이다 |
           | `composition` | **빈 배열** |
           | `description`, `host` | **넣지 않는다** |
           | `myEligibility` | `applicable: false`, `reason: NOT_OPEN` |
@@ -802,6 +807,474 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
 
+  /api/v1/meetups/{meetupId}/applications:
+    post:
+      tags: [application]
+      summary: 신청하기
+      description: |
+        한마디를 적어 신청한다 (S07, A07). 가입을 마친 회원만 쓸 수 있다.
+
+        **구간은 서버가 내 급수로 정한다** (D36). 급수가 속한 구간이 없으면 `NO_SLOT_FOR_MY_LEVEL`이다.
+
+        - 같은 글에 유효한 신청이나 참가가 이미 있으면 `409`다.
+        - **거절당한 글에는 다시 신청할 수 없다** (D39). 취소한 글에는 다시 신청할 수 있다 (D38).
+        - 마감되거나 취소된 글에는 신청할 수 없다. 자기 글에도 신청할 수 없다.
+        - 신청만으로는 자리를 잡지 않는다. 자리는 주최자가 승인할 때 찬다.
+      parameters:
+        - $ref: '#/components/parameters/MeetupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreateRequest'
+      responses:
+        '201':
+          description: 신청했다. 주최자의 승인을 기다린다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyApplication'
+        '400':
+          description: |
+            요청 값이 올바르지 않거나(`INVALID_REQUEST`),
+            내 급수가 드는 구간이 없거나(`NO_SLOT_FOR_MY_LEVEL`),
+            성별 조건이 맞지 않거나(`GENDER_NOT_MATCHED`),
+            내가 올린 글이다(`HOST_CANNOT_APPLY`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: 없는 모집 글이다 (`MEETUP_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: |
+            이미 신청했거나(`ALREADY_APPLIED`),
+            이미 참가하고 있거나(`ALREADY_PARTICIPATING`),
+            거절당한 글이거나(`APPLICATION_REJECTED`, D39),
+            모집 중이 아니거나(`MEETUP_NOT_OPEN`),
+            내 급수 구간의 자리가 찼다(`SLOT_FULL`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+    get:
+      tags: [application]
+      summary: 신청자 보기 (주최자)
+      description: |
+        주최자가 신청자를 보고 승인하거나 거절하기 위해 부른다 (S08, A11, A12).
+        **주최자만 쓸 수 있다.** 다른 회원이 부르면 `403`이다.
+
+        한 화면에서 판단할 수 있도록 C7의 항목을 모두 담는다: 한마디, 성별, 급수와 바꾼 날짜,
+        참여 횟수, 노쇼 횟수, 나와 함께 친 횟수, 가입 시기. 처음 참여하는 사람은 `firstTime`이 참이다(A5).
+
+        기본은 **기다리는 신청(`PENDING`)만** 돌려준다. `status`로 지난 신청도 볼 수 있다.
+      parameters:
+        - $ref: '#/components/parameters/MeetupId'
+        - name: status
+          in: query
+          description: 주지 않으면 `PENDING`만
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            uniqueItems: true
+            items:
+              $ref: '#/components/schemas/ApplicationStatus'
+      responses:
+        '200':
+          description: 신청한 차례대로 (먼저 신청한 사람이 앞)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApplicantView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 내가 올린 글이 아니다 (`NOT_HOST`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: 없는 모집 글이다 (`MEETUP_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/v1/meetups/{meetupId}/applications/me:
+    delete:
+      tags: [application]
+      summary: 신청 취소 (승인 전)
+      description: |
+        승인 전에는 자유롭게 취소한다 (S07, C1). 승인된 뒤에는 **참가 취소**(S10)를 쓴다.
+
+        취소한 글에는 다시 신청할 수 있다 (D38). 신청은 자리를 잡지 않으므로 취소해도 자리 수는 그대로다.
+      parameters:
+        - $ref: '#/components/parameters/MeetupId'
+      responses:
+        '204':
+          description: 취소했다
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 기다리는 신청이 없다 (`APPLICATION_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: |
+            이미 승인됐다 (`ALREADY_APPROVED`). 참가 취소를 써야 한다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/v1/applications/{applicationId}/approve:
+    post:
+      tags: [application]
+      summary: 승인하기
+      description: |
+        주최자가 신청을 승인한다 (S08). 승인되면 **참가자가 되고 그 구간의 자리가 하나 찬다.**
+
+        **동시에 승인해도 정원을 넘지 않는다** (C3). 구간 행을 먼저 잠근 뒤 인원을 센다.
+        잠금 경합이 나면 서버가 몇 번 다시 해 보고, 그래도 안 되면 `503 SERVICE_BUSY`다
+        (아무것도 처리되지 않은 것이므로 같은 요청을 다시 보내면 된다).
+
+        **마감된 글도 승인할 수 있다** (D42). 마감은 신청을 더 받지 않는 것이고, 받아 둔 신청은
+        처리할 수 있어야 한다. 취소된 글과 **이미 시작한 글**은 승인할 수 없다.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: 승인했다. 참가자가 됐다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicantView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 내가 올린 글의 신청이 아니다 (`NOT_HOST`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: 없는 신청이다 (`APPLICATION_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: |
+            이미 처리한 신청이거나(`APPLICATION_NOT_PENDING`),
+            구간의 자리가 찼거나(`SLOT_FULL`),
+            취소된 글이거나(`MEETUP_CANCELED`),
+            이미 시작한 모임이다(`MEETUP_ALREADY_STARTED`).
+
+            마지막 것이 중요하다. **시작 시각이 지난 글의 신청은 배치가 `EXPIRED`로 바꾸기 전이라도
+            승인할 수 없다.** 배치는 1분마다 돌므로 그 사이에 승인되면 시작한 모임에 참가자가 생긴다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: |
+            같은 구간에 승인이 몰려 잠깐 처리하지 못했다 (`SERVICE_BUSY`).
+            **아무것도 처리되지 않았다.** 같은 요청을 다시 보내면 된다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/v1/applications/{applicationId}/reject:
+    post:
+      tags: [application]
+      summary: 거절하기
+      description: |
+        주최자가 신청을 거절한다 (S08). **거절 사유는 받지 않는다** (D43).
+
+        거절당한 사람은 **그 글에 다시 신청할 수 없다** (D39). 화면에는 비슷한 다른 글을 안내한다.
+      parameters:
+        - $ref: '#/components/parameters/ApplicationId'
+      responses:
+        '200':
+          description: 거절했다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicantView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 내가 올린 글의 신청이 아니다 (`NOT_HOST`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: 없는 신청이다 (`APPLICATION_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: 이미 처리한 신청이다 (`APPLICATION_NOT_PENDING`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/v1/meetups/{meetupId}/participants:
+    get:
+      tags: [participation]
+      summary: 참가자 보기 (주최자)
+      description: |
+        주최자가 참가자를 본다 (S08, A11). **이번 범위에서는 주최자만 쓸 수 있다** (D46).
+        참가자끼리 서로를 보는 것은 S30이다.
+
+        취소한 사람은 기본으로 들어가지 않는다.
+      parameters:
+        - $ref: '#/components/parameters/MeetupId'
+        - name: includeCanceled
+          in: query
+          description: '`true`면 취소한 사람도 함께 (주최자가 자리 변동을 볼 때)'
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: 승인한 차례대로
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ParticipantView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 내가 올린 글이 아니다 (`NOT_HOST`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: 없는 모집 글이다 (`MEETUP_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/v1/meetups/{meetupId}/participants/me:
+    delete:
+      tags: [participation]
+      summary: 참가 취소 (승인 뒤)
+      description: |
+        승인된 뒤에 취소한다 (S10, A13). **자리가 다시 열린다.**
+
+        **시작 24시간 전부터는 늦은 취소로 기록한다** (P4). 신청을 제한하지는 않는다.
+        응답의 `lateCancellation`으로 늦은 취소였는지 알려준다. 화면은 **취소하기 전에** 안내해야 하므로,
+        모집 글 상세의 `myParticipation.lateCancellationFrom`으로 그 시각을 미리 받는다 (D48).
+
+        주최자에게 알리는 것은 S13이다. 지금은 주최자가 `내 모임`에서 확인한다.
+      parameters:
+        - $ref: '#/components/parameters/MeetupId'
+      responses:
+        '200':
+          description: 취소했다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancellationResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 참가하고 있지 않다 (`PARTICIPATION_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: |
+            이미 시작한 모임이다 (`MEETUP_ALREADY_STARTED`).
+
+            **시작 시각부터는 참가를 취소할 수 없다.** 시작한 뒤에 취소할 수 있으면
+            노쇼를 취소로 바꿔 피할 수 있기 때문이다 (S22와 함께 본다).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/v1/meetups/{meetupId}/close:
+    post:
+      tags: [meetup]
+      summary: 마감하기 (주최자)
+      description: |
+        주최자가 더 이상 신청을 받지 않는다 (S11, A11). **되돌릴 수 없다.**
+        다시 모집하려면 글을 새로 올려야 하므로 화면이 먼저 확인해야 한다.
+
+        - 자리가 남아 있어도 마감할 수 있다.
+        - **받아 둔 신청은 그대로 두고 승인할 수 있다** (D42).
+        - 참가자에게는 영향이 없다. 모임은 그대로 열린다.
+        - 시작 시각이 지나면 자동으로 마감된다(B6). 그때는 이 주소를 부를 필요가 없다.
+      parameters:
+        - $ref: '#/components/parameters/MeetupId'
+      responses:
+        '200':
+          description: 마감했다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetupDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 내가 올린 글이 아니다 (`NOT_HOST`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: 없는 모집 글이다 (`MEETUP_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: 모집 중인 글이 아니다 (`MEETUP_NOT_OPEN`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/v1/meetups/{meetupId}/cancel:
+    post:
+      tags: [meetup]
+      summary: 취소하기 (주최자)
+      description: |
+        주최자가 모임을 취소한다 (S11, A11). **되돌릴 수 없다.**
+
+        - 기다리는 신청(`PENDING`)과 참가(`JOINED`)가 모두 `CANCELED_BY_HOST`가 된다 (D41).
+          **이미 승인된 신청은 `APPROVED`로 남는다** — 주최자가 승인했던 사실은 그대로이고,
+          취소된 것은 그 결과인 참가다 (app R7에서 확인).
+        - **참가자의 취소 기록(늦은 취소)에는 남기지 않는다.** 주최자가 취소한 것이기 때문이다.
+        - 신청자와 참가자에게 알리는 것은 S13이다. 지금은 `내 모임`에서 확인한다.
+        - 상세는 그대로 열리고 `status`가 `CANCELED`다. 공유 링크로 열면 상태를 설명한다(S06).
+      parameters:
+        - $ref: '#/components/parameters/MeetupId'
+      responses:
+        '200':
+          description: 취소했다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetupCancellationResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 내가 올린 글이 아니다 (`NOT_HOST`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: 없는 모집 글이다 (`MEETUP_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: |
+            이미 취소됐거나(`MEETUP_ALREADY_CANCELED`),
+            이미 시작한 모임이다(`MEETUP_ALREADY_STARTED`).
+            **시작 시각부터는 주최자도 글을 취소할 수 없다.**
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
+  /api/v1/members/me/meetups:
+    get:
+      tags: [member]
+      summary: 내 모임
+      description: |
+        내가 올렸거나 신청했거나 참가한 모임을 모아 본다 (S12, A10).
+
+        - `role`로 가른다. 주지 않으면 **셋을 모두** 돌려준다.
+        - `when`으로 예정과 지난 모임을 가른다. 주지 않으면 예정된 모임이다.
+          **종료 시각을 기준으로 가르므로 진행 중인 모임은 `UPCOMING`이다.**
+          예정은 **시작 시각이 이른 순**, 지난 모임은 **최근 순**이다 (D45).
+        - 나눠 불러오기는 모집 글 찾기와 같은 커서 방식이다. 조건이 바뀌면 자리표를 버리고 처음부터 부른다.
+        - 주최자에게는 `pendingApplicationCount`로 **승인할 신청 수**를 함께 준다(A10).
+        - 취소된 글과 주최자가 취소한 신청·참가도 상태와 함께 나온다. 화면이 이유를 설명한다.
+      parameters:
+        - name: role
+          in: query
+          description: |
+            - `HOST`: 내가 올린 모임
+            - `APPLICANT`: 내가 신청한 모임 (기다리는 중, 거절, 취소 포함)
+            - `PARTICIPANT`: 내가 참가한 모임
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            uniqueItems: true
+            items:
+              $ref: '#/components/schemas/MyMeetupRole'
+        - name: when
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/MyMeetupWhen'
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: 내 모임
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyMeetupPage'
+        '400':
+          description: |
+            쿼리 값이 올바르지 않거나(`INVALID_REQUEST`), 자리표가 맞지 않는다(`INVALID_CURSOR`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -809,6 +1282,22 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: '`Authorization: Bearer <accessToken>`'
+
+  parameters:
+    MeetupId:
+      name: meetupId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ApplicationId:
+      name: applicationId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
 
   schemas:
     SocialProvider:
@@ -1375,7 +1864,7 @@ components:
           type: integer
         takenCount:
           type: integer
-          description: 승인된 참가자 수. 이번 범위에서는 늘 `0`이다 (승인은 S08)
+          description: 승인되어 참가 중인 인원 수. 참가를 취소한 사람은 빠진다
         seatsLeft:
           type: integer
           description: 남은 자리. `capacity - takenCount`
@@ -1399,7 +1888,8 @@ components:
     SkillComposition:
       type: object
       description: |
-        급수별 인원수 (B9). 주최자, 확보한 인원, 승인된 참가자를 합친 수다 (D29).
+        급수별 인원수 (B9). 주최자(D29), 확보한 인원, 승인된 참가자를 합친 수다.
+        참가자는 **신청할 때의 급수**로 센다 (D51). 참가를 취소한 사람은 빠진다.
         **인원이 0인 급수는 들어가지 않는다.** 시안의 `모인 사람 B 1 · C 3 · D 1`처럼 높은 급수부터 나온다.
       required: [skillLevel, count]
       properties:
@@ -1445,6 +1935,12 @@ components:
             - `GENDER_NOT_MATCHED`: 성별 조건이 맞지 않는다
             - `SLOT_FULL`: 내 급수 구간의 자리가 찼다
             - `NOT_OPEN`: 마감되거나 취소된 글이다
+            - `ALREADY_APPLIED`: 이미 신청해 승인을 기다리고 있다
+            - `ALREADY_PARTICIPATING`: 이미 참가하고 있다
+            - `APPLICATION_REJECTED`: 주최자가 받지 않았다. 다시 신청할 수 없다 (D39)
+
+            **취소하고 다시 신청할 수 있는 상태면 다시 `applicable: true`가 된다** — 승인 전 취소든
+            참가 취소든 같다 (D38). 거절만 되돌릴 수 없다.
           type: [string, 'null']
           enum:
             [
@@ -1455,6 +1951,9 @@ components:
               GENDER_NOT_MATCHED,
               SLOT_FULL,
               NOT_OPEN,
+              ALREADY_APPLIED,
+              ALREADY_PARTICIPATING,
+              APPLICATION_REJECTED,
               null,
             ]
 
@@ -1530,6 +2029,22 @@ components:
           type: [integer, 'null']
 
     MeetupDetail:
+      description: |
+        모집 글 상세.
+
+        아래 네 항목은 **보는 사람에 따라 들어가지 않는다.** 없으면 `null`이 아니라 항목 자체가 빠진다.
+
+        | 항목 | 들어가는 경우 | 들어가지 않는 경우 |
+        |---|---|---|
+        | `myApplication` | 이 글에 신청한 적이 있는 `ACTIVE` 회원 | 비회원, `PROFILE_REQUIRED`, 신청한 적 없음 |
+        | `myParticipation` | 이 글의 참가 기록이 있는 `ACTIVE` 회원 (취소한 기록 포함) | 비회원, `PROFILE_REQUIRED`, 참가한 적 없음 |
+        | `pendingApplicationCount` | 주최자 본인 | 주최자가 아닌 모두 |
+        | `scheduleConflict` | 모집 중인 글을 보는 `ACTIVE` 회원 | 비회원, `PROFILE_REQUIRED`, 마감·취소·시작한 글 |
+
+        **취소된 글에서도 `myApplication`과 `myParticipation`은 들어간다.** 화면이 "주최자가
+        취소했어요"를 설명할 수 있어야 한다. 취소된 글에서 빠지는 것은 `description`과 `host`다.
+
+        신청하거나 참가한 기록이 여럿이면 **가장 최근 것 하나**만 들어간다 (D38).
       allOf:
         - $ref: '#/components/schemas/MeetupCard'
         - type: object
@@ -1538,13 +2053,23 @@ components:
             description:
               type: [string, 'null']
             host:
-              description: 회원에게만 들어간다
+              description: 가입을 마친 회원에게만 들어간다 (D27)
               $ref: '#/components/schemas/MeetupHost'
             myEligibility:
               $ref: '#/components/schemas/MeetupEligibility'
             createdAt:
               type: string
               format: date-time
+            myApplication:
+              $ref: '#/components/schemas/MyApplication'
+            myParticipation:
+              $ref: '#/components/schemas/MyParticipation'
+            pendingApplicationCount:
+              description: 승인을 기다리는 신청 수 (A10, A11). 주최자에게만
+              type: integer
+              minimum: 0
+            scheduleConflict:
+              $ref: '#/components/schemas/ScheduleConflict'
 
     MeetupPage:
       type: object
@@ -1589,6 +2114,340 @@ components:
         count:
           type: integer
           minimum: 1
+    ApplicationStatus:
+      type: string
+      description: |
+        신청의 상태.
+
+        - `PENDING`: 주최자의 승인을 기다린다
+        - `APPROVED`: 승인됐다. 참가자가 됐다. **참가를 취소해도 이 상태로 남는다** —
+          주최자가 승인했던 사실이기 때문이다. 지금 참가 중인지는 참가 기록이 알려준다
+        - `REJECTED`: 거절됐다. 그 글에는 다시 신청할 수 없다 (D39)
+        - `CANCELED`: 내가 승인 전에 취소했다. 다시 신청할 수 있다 (D38)
+        - `EXPIRED`: 주최자가 처리하지 않은 채 시작 시각이 지났다 (D37)
+        - `CANCELED_BY_HOST`: 주최자가 글을 취소했다 (D41)
+      enum: [PENDING, APPROVED, REJECTED, CANCELED, EXPIRED, CANCELED_BY_HOST]
+
+    ParticipationStatus:
+      type: string
+      description: |
+        참가의 상태.
+
+        - `JOINED`: 참가 중이다
+        - `CANCELED`: 본인이 취소했다 (S10)
+        - `CANCELED_BY_HOST`: 주최자가 글을 취소했다 (D41)
+
+        주최자가 참가자를 내보내는 것(S11의 나머지)은 알림과 함께 하므로 그때 값을 더한다.
+      enum: [JOINED, CANCELED, CANCELED_BY_HOST]
+
+    ApplicationCreateRequest:
+      type: object
+      properties:
+        message:
+          description: |
+            주최자에게 남기는 한마디 (C1). 선택이다. 앞뒤 공백은 서버가 턴다.
+          type: [string, 'null']
+          maxLength: 200
+          examples: ['처음 가는데 잘 부탁드려요']
+
+    MyApplication:
+      type: object
+      description: |
+        내 신청. 모집 글 상세와 내 모임에도 같은 모양으로 들어간다.
+
+        **한 모임에 기록이 여러 개일 수 있다.** 취소하고 다시 신청할 수 있기 때문이다(D38).
+        그럴 때 `myApplication`은 **가장 최근 기록 하나**다. 지난 기록은 응답에 넣지 않는다.
+        `내 모임`에도 한 모임은 **한 번만** 나오고 가장 최근 상태를 보여준다.
+      required: [applicationId, status, slot, appliedAt]
+      properties:
+        applicationId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        slot:
+          description: 서버가 내 급수로 정한 구간 (D36)
+          $ref: '#/components/schemas/MeetupSlotView'
+        message:
+          type: [string, 'null']
+        appliedAt:
+          type: string
+          format: date-time
+        decidedAt:
+          description: 승인하거나 거절한 시각. 아직 기다리는 중이면 `null`
+          type: [string, 'null']
+          format: date-time
+
+    ApplicantView:
+      type: object
+      description: |
+        주최자가 보는 신청자 (C7, A12). 승인을 판단할 수 있는 값만 담는다.
+        **연락처와 개인을 특정할 수 있는 값은 넣지 않는다.**
+      required:
+        [
+          applicationId,
+          status,
+          nickname,
+          gender,
+          appliedSkillLevel,
+          currentSkillLevel,
+          slot,
+          appliedAt,
+          stats,
+        ]
+      properties:
+        applicationId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        nickname:
+          type: string
+        gender:
+          description: 성별 조건이 있는 모임에 필요하다 (L9)
+          $ref: '#/components/schemas/Gender'
+        appliedSkillLevel:
+          description: |
+            **신청할 때의 급수.** 구간은 이 급수로 정해졌다.
+            승인하면 참가 기록과 급수 구성(B9)에도 이 급수가 들어간다.
+          $ref: '#/components/schemas/SkillLevel'
+        currentSkillLevel:
+          description: |
+            **지금의 급수.** 신청한 뒤에 바꿨으면 `appliedSkillLevel`과 다르다.
+
+            신청한 뒤 급수를 바꿔도 신청과 구간은 그대로이고 승인도 막지 않는다. 다만 주최자가
+            판단할 수 있도록 둘을 함께 보여준다. 급수를 올린 사람이 낮은 구간에 남아 있을 수 있다.
+          $ref: '#/components/schemas/SkillLevel'
+        skillLevelUpdatedAt:
+          description: 급수를 마지막으로 바꾼 시각 (A7). 바꾼 적이 없으면 `null`
+          type: [string, 'null']
+          format: date-time
+        slot:
+          $ref: '#/components/schemas/MeetupSlotView'
+        message:
+          type: [string, 'null']
+        appliedAt:
+          type: string
+          format: date-time
+        careerMonths:
+          description: |
+            구력(개월). 선택 정보라 적지 않았으면 `null`이다 (A2, L10).
+            주최자가 급수만으로는 알기 어려운 것을 판단하는 데 쓴다 (C2).
+          type: [integer, 'null']
+        lessonMonths:
+          description: 레슨 기간(개월). 적지 않았으면 `null`
+          type: [integer, 'null']
+        introduction:
+          description: 소개. 적지 않았으면 `null`
+          type: [string, 'null']
+        stats:
+          $ref: '#/components/schemas/MemberStats'
+
+    MemberStats:
+      type: object
+      description: |
+        신청자를 판단하는 숫자들 (C7, D44).
+
+        세는 기준은 **끝난 모임에 끝까지 남은 참가**다. 주최한 모임도 참여로 세는데,
+        **참가자가 한 명도 남지 않은 모임은 세지 않는다** (D44). 아무도 오지 않은 모임을
+        참여로 세면 혼자 올린 글만으로 횟수를 늘릴 수 있다.
+      required: [participationCount, noShowCount, playedTogetherCount, firstTime, joinedAt]
+      properties:
+        participationCount:
+          type: integer
+          description: 참여 횟수 (A5)
+        noShowCount:
+          type: integer
+          description: '노쇼 횟수. **노쇼 표시(S22)가 아직 없어 늘 `0`이다**'
+        playedTogetherCount:
+          type: integer
+          description: 나와 함께 친 횟수. 같은 모임에 함께 남았던 끝난 모임 수다
+        firstTime:
+          type: boolean
+          description: '`참여 횟수 == 0`이면 참이다. 화면에 `첫 참여`로 표시한다 (A5)'
+        joinedAt:
+          type: string
+          format: date-time
+          description: 가입 시기 (A5)
+
+    ParticipantView:
+      type: object
+      description: |
+        주최자가 보는 참가자 (A11). 이번 범위에서는 주최자만 본다 (D46).
+      required: [participantId, status, nickname, skillLevel, slot, joinedAt]
+      properties:
+        participantId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/ParticipationStatus'
+        nickname:
+          type: string
+        skillLevel:
+          description: 참가할 때의 급수. 나중에 급수를 바꿔도 지난 구성이 달라지지 않는다
+          $ref: '#/components/schemas/SkillLevel'
+        slot:
+          $ref: '#/components/schemas/MeetupSlotView'
+        joinedAt:
+          type: string
+          format: date-time
+        endedAt:
+          description: 취소한 시각. 참가 중이면 `null`
+          type: [string, 'null']
+          format: date-time
+        lateCancellation:
+          description: 늦은 취소였는지 (P4). 참가 중이면 `false`
+          type: boolean
+
+    MyParticipation:
+      type: object
+      description: |
+        내 참가. 모집 글 상세와 내 모임에 들어간다.
+
+        **가장 최근 기록 하나**다. 참가를 취소하고 다시 신청해 승인되면 기록이 둘이 되는데,
+        그때도 최근 것만 나온다.
+      required: [participantId, status, slot, joinedAt, lateCancellationFrom]
+      properties:
+        participantId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/ParticipationStatus'
+        slot:
+          $ref: '#/components/schemas/MeetupSlotView'
+        joinedAt:
+          type: string
+          format: date-time
+        lateCancellationFrom:
+          description: |
+            이 시각부터 취소하면 늦은 취소로 기록된다 (P4). 시작 24시간 전이다.
+            **화면은 취소하기 전에 이 시각을 보고 안내해야 한다** (D48).
+          type: string
+          format: date-time
+
+    CancellationResult:
+      type: object
+      description: 참가를 취소한 결과
+      required: [participantId, status, lateCancellation]
+      properties:
+        participantId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/ParticipationStatus'
+        lateCancellation:
+          type: boolean
+          description: 늦은 취소로 기록됐는지 (P4)
+        seatsLeft:
+          type: integer
+          description: 자리가 다시 열린 뒤 그 구간의 남은 자리
+
+    MeetupCancellationResult:
+      type: object
+      description: 모집 글을 취소한 결과. 몇 명에게 영향이 갔는지 보여준다
+      required: [meetupId, status, canceledApplicationCount, canceledParticipantCount]
+      properties:
+        meetupId:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/MeetupStatus'
+        canceledApplicationCount:
+          type: integer
+          description: 기다리고 있다가 함께 취소된 신청 수
+        canceledParticipantCount:
+          type: integer
+          description: 함께 취소된 참가 수
+
+    ScheduleConflict:
+      type: object
+      description: |
+        **같은 시간에 이미 가기로 한 모임이 있는지** (D40). 서버는 신청을 막지 않고 알려만 준다.
+        이동 시간과 실제 참석 가능 여부를 서버가 판단할 수 없기 때문이다.
+
+        시간이 겹치는 기준은 **두 모임의 시작~종료가 조금이라도 겹치는 것**이다.
+        취소된 모임, 거절·취소된 신청, 시작 시각이 지난 모임은 세지 않는다.
+
+        **지금 보고 있는 글 자신은 세지 않는다.** 내가 신청했거나 참가 중인 글의 상세를 열면
+        자기 자신과 겹치기 때문이다. 그 글에 대한 내 상태는 `myApplication`과 `myParticipation`이 알려준다.
+
+        비회원에게는 이 항목이 들어가지 않는다.
+      required: [kind]
+      properties:
+        kind:
+          description: |
+            - `NONE`: 겹치는 모임이 없다
+            - `APPLIED`: 같은 시간에 **승인을 기다리는 신청**이 있다 → `같은 시간에 신청한 모임이 있어요`
+            - `GOING`: 같은 시간에 **참가 중이거나 내가 연 모임**이 있다 → `같은 시간에 가기로 한 모임이 있어요`
+
+            둘 다면 `GOING`이다. 이미 가기로 한 쪽이 더 무겁다.
+          type: string
+          enum: [NONE, APPLIED, GOING]
+        meetupId:
+          description: 겹치는 모임 중 하나의 번호. 화면이 그 모임으로 보낼 수 있다. `NONE`이면 들어가지 않는다
+          type: [integer, 'null']
+          format: int64
+
+    MyMeetupRole:
+      type: string
+      description: |
+        - `HOST`: 내가 올린 모임
+        - `APPLICANT`: 내가 신청한 모임
+        - `PARTICIPANT`: 내가 참가한 모임
+      enum: [HOST, APPLICANT, PARTICIPANT]
+
+    MyMeetupWhen:
+      type: string
+      description: |
+        **종료 시각을 기준으로 가른다.** 시작 시각이 아니다 — 치고 있는 중에도 `내 모임`에서
+        찾을 수 있어야 한다.
+
+        - `UPCOMING`: 종료 시각이 지나지 않은 모임. **진행 중인 모임도 여기 들어간다** (기본값)
+        - `PAST`: 종료 시각이 지난 모임
+
+        **취소된 모임도 같은 시각 기준으로 나뉜다.** 취소됐다고 바로 `PAST`가 되지 않는다.
+      enum: [UPCOMING, PAST]
+      default: UPCOMING
+
+    MyMeetupItem:
+      type: object
+      description: |
+        내 모임 한 건. 모집 글 카드에 내 역할과 상태를 더한 것이다.
+
+        **주최자는 자기 모임에서 `HOST`만 가진다.** 정원에 넣지 않으므로(B1) `PARTICIPANT`로도
+        나오지 않는다. 급수 구성(B9)에는 주최자의 급수가 들어가지만 그것은 참가 기록이 아니다.
+
+        역할이 둘인 경우는 신청했다가 승인된 사람이다. 그때는 `roles`에 `APPLICANT`와
+        `PARTICIPANT`가 함께 들어간다.
+      required: [meetup, roles]
+      properties:
+        meetup:
+          $ref: '#/components/schemas/MeetupCard'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyMeetupRole'
+        myApplication:
+          description: '`APPLICANT`일 때만'
+          $ref: '#/components/schemas/MyApplication'
+        myParticipation:
+          description: '`PARTICIPANT`일 때만'
+          $ref: '#/components/schemas/MyParticipation'
+        pendingApplicationCount:
+          description: '`HOST`일 때만. 승인할 신청 수 (A10)'
+          type: [integer, 'null']
+
+    MyMeetupPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyMeetupItem'
+        nextCursor:
+          type: [string, 'null']
+
   responses:
     BadRequest:
       description: 요청 값이 올바르지 않다 (`INVALID_REQUEST`)

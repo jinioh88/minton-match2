@@ -1,9 +1,10 @@
 package com.minton.match.meetup.web.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.minton.match.meetup.domain.Meetup;
 import com.minton.match.meetup.domain.MeetupSlot;
+import com.minton.match.meetup.service.MeetupView;
 import com.minton.match.meetup.service.MeetupViewer;
+import com.minton.match.meetup.service.MyMeetupState;
 import java.util.Optional;
 
 /**
@@ -29,11 +30,18 @@ public record MeetupEligibilityResponse(boolean applicable, Reason reason) {
         /** 내 급수 구간의 자리가 찼다 */
         SLOT_FULL,
         /** 마감되거나 취소된 글이다 */
-        NOT_OPEN
+        NOT_OPEN,
+        /** 이미 신청해 승인을 기다리고 있다 */
+        ALREADY_APPLIED,
+        /** 이미 참가하고 있다 */
+        ALREADY_PARTICIPATING,
+        /** 주최자가 받지 않았다. 그 글에는 다시 신청할 수 없다 (D39) */
+        APPLICATION_REJECTED
     }
 
-    public static MeetupEligibilityResponse of(Meetup meetup, MeetupViewer viewer, boolean profileRequired) {
-        Reason reason = reasonFor(meetup, viewer, profileRequired);
+    public static MeetupEligibilityResponse of(
+            MeetupView view, MeetupViewer viewer, boolean profileRequired, MyMeetupState myState) {
+        Reason reason = reasonFor(view, viewer, profileRequired, myState);
         return new MeetupEligibilityResponse(reason == null, reason);
     }
 
@@ -42,7 +50,9 @@ public record MeetupEligibilityResponse(boolean applicable, Reason reason) {
      *
      * <p>순서가 곧 화면의 안내 순서다. 마감된 글이면 급수를 따질 것도 없고, 비회원에게는 가입을 먼저 안내한다.
      */
-    private static Reason reasonFor(Meetup meetup, MeetupViewer viewer, boolean profileRequired) {
+    private static Reason reasonFor(
+            MeetupView view, MeetupViewer viewer, boolean profileRequired, MyMeetupState myState) {
+        var meetup = view.meetup();
         if (!meetup.status().isOpen()) {
             return Reason.NOT_OPEN;
         }
@@ -55,16 +65,26 @@ public record MeetupEligibilityResponse(boolean applicable, Reason reason) {
         if (meetup.isHostedBy(viewer.memberId())) {
             return Reason.HOST;
         }
+        // 이미 신청했거나 참가 중이면 또 신청할 수 없다. 취소했으면 다시 신청할 수 있다 (D38)
+        if (myState.isParticipating()) {
+            return Reason.ALREADY_PARTICIPATING;
+        }
+        if (myState.isPendingApplication()) {
+            return Reason.ALREADY_APPLIED;
+        }
+        if (myState.rejectedBefore()) {
+            return Reason.APPLICATION_REJECTED;
+        }
         if (!viewer.hasSkillLevel()) {
             return Reason.PROFILE_REQUIRED;
         }
         if (!meetup.genderCondition().matches(viewer.gender())) {
             return Reason.GENDER_NOT_MATCHED;
         }
-        Optional<MeetupSlot> slot = meetup.slotFor(viewer.skillLevel());
+        Optional<MeetupSlot> slot = view.slotFor(viewer.skillLevel());
         if (slot.isEmpty()) {
             return Reason.NO_SLOT_FOR_MY_LEVEL;
         }
-        return slot.get().seatsLeft() > 0 ? null : Reason.SLOT_FULL;
+        return view.seatsLeft(slot.get()) > 0 ? null : Reason.SLOT_FULL;
     }
 }

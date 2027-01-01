@@ -1,6 +1,5 @@
 package com.minton.match.meetup.domain;
 
-import com.minton.match.common.domain.Gender;
 import com.minton.match.common.domain.SkillLevel;
 import com.minton.match.common.reference.Area;
 import com.minton.match.member.domain.Member;
@@ -211,6 +210,37 @@ public class Meetup {
         reservedCounts.add(new ReservedCount(this, skillLevel, headCount));
     }
 
+    /**
+     * 시작 시각이 지났는지.
+     *
+     * <p>자동 마감 배치는 1분마다 돌기 때문에 <b>상태가 아직 {@code OPEN}이어도 시작했을 수 있다.</b> 신청과 승인, 취소는
+     * 상태가 아니라 이 값으로 판단해야 시작한 모임에 참가자가 생기지 않는다 (D50).
+     */
+    public boolean hasStarted(Instant now) {
+        return !now.isBefore(startAt);
+    }
+
+    /** 종료 시각이 지났는지. 내 모임의 예정과 지난 모임을 가르는 기준이다 (D52). */
+    public boolean hasFinished(Instant now) {
+        return !now.isBefore(endAt);
+    }
+
+    /** 주최자가 마감한다 (S11). 되돌릴 수 없다. */
+    public void close() {
+        if (!status.isOpen()) {
+            throw new IllegalStateException("모집 중인 글이 아니다: " + status);
+        }
+        status = MeetupStatus.CLOSED;
+    }
+
+    /** 주최자가 취소한다 (S11). 되돌릴 수 없다. */
+    public void cancel() {
+        if (status == MeetupStatus.CANCELED) {
+            throw new IllegalStateException("이미 취소된 글이다");
+        }
+        status = MeetupStatus.CANCELED;
+    }
+
     /** 시작 시각이 지나 자동으로 마감한다(B6, D32). 이미 마감이거나 취소된 글은 그대로 둔다. */
     public boolean closeIfStarted(Instant now) {
         if (status.isOpen() && !now.isBefore(startAt)) {
@@ -221,32 +251,18 @@ public class Meetup {
     }
 
     /**
-     * 급수별 인원수 (B9).
+     * 글 자체가 아는 급수별 인원 (B9): 주최자(D29)와 확보한 인원.
      *
-     * <p>주최자와 확보한 인원을 합친다(D29). 승인된 참가자는 S08에서 더한다. 인원이 0인 급수는 넣지 않고, 시안의 {@code 모인 사람 B 1 · C
-     * 3 · D 1}처럼 높은 급수부터 돌려준다.
-     *
-     * <p>취소된 글은 보여줄 구성이 없으므로 빈 목록이다(D31).
+     * <p><b>승인된 참가자는 여기에 없다.</b> 참가는 글이 아니라 참가 기록에 있으므로
+     * {@link com.minton.match.meetup.service.MeetupView#composition()}이 합쳐서 돌려준다.
      */
-    public Map<SkillLevel, Integer> composition() {
-        if (status == MeetupStatus.CANCELED) {
-            return Map.of();
-        }
+    public Map<SkillLevel, Integer> compositionWithoutParticipants() {
         Map<SkillLevel, Integer> counts = new LinkedHashMap<>();
         counts.put(hostSkillLevel, 1);
         for (ReservedCount reserved : reservedCounts) {
             counts.merge(reserved.skillLevel(), reserved.headCount(), Integer::sum);
         }
-        Map<SkillLevel, Integer> ordered = new LinkedHashMap<>();
-        List<SkillLevel> highestFirst = new ArrayList<>(List.of(SkillLevel.values()));
-        java.util.Collections.reverse(highestFirst);
-        for (SkillLevel level : highestFirst) {
-            Integer count = counts.get(level);
-            if (count != null && count > 0) {
-                ordered.put(level, count);
-            }
-        }
-        return ordered;
+        return counts;
     }
 
     /** 이 급수가 들어갈 수 있는 구간. 없으면 비어 있다. */
@@ -257,25 +273,6 @@ public class Meetup {
     /** 초심을 받는 구간이 있는지. 자리가 찼어도 참이다(B7, D22). */
     public boolean isBeginnerWelcome() {
         return slots.stream().anyMatch(slot -> slot.covers(SkillLevel.BEGINNER));
-    }
-
-    /** 초심이 들어갈 수 있는 구간의 남은 자리 합계. 배지를 보일지는 이 값으로 정한다(D22). */
-    public int beginnerSeatsLeft() {
-        return slots.stream()
-                .filter(slot -> slot.covers(SkillLevel.BEGINNER))
-                .mapToInt(MeetupSlot::seatsLeft)
-                .sum();
-    }
-
-    /** 이 회원이 신청할 자리가 있는지. 급수, 자리, 성별, 내 글 여부를 모두 본다(D23). */
-    public boolean isForMember(Long memberId, SkillLevel skillLevel, Gender gender) {
-        if (memberId == null || skillLevel == null || isHostedBy(memberId) || !status.isOpen()) {
-            return false;
-        }
-        if (!genderCondition.matches(gender)) {
-            return false;
-        }
-        return slotFor(skillLevel).map(slot -> slot.seatsLeft() > 0).orElse(false);
     }
 
     public boolean isHostedBy(Long memberId) {

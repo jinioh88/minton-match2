@@ -6,6 +6,8 @@ import com.minton.match.meetup.domain.GenderCondition;
 import com.minton.match.meetup.domain.Meetup;
 import com.minton.match.meetup.domain.MeetupSlot;
 import com.minton.match.meetup.domain.MeetupStatus;
+import com.minton.match.meetup.domain.Participant;
+import com.minton.match.meetup.domain.ParticipationStatus;
 import com.minton.match.meetup.service.MeetupCursor;
 import com.minton.match.meetup.service.MeetupSearchConditions;
 import com.minton.match.meetup.service.MeetupViewer;
@@ -145,7 +147,7 @@ public class MeetupSearchRepository {
         predicates.add(builder.lessThanOrEqualTo(slot.get("minLevelOrder"), level.order()));
         predicates.add(builder.greaterThanOrEqualTo(slot.get("maxLevelOrder"), level.order()));
         if (withSeatsLeft) {
-            predicates.add(seatsLeft(builder, slot));
+            predicates.add(seatsLeft(builder, query, slot));
         }
         subquery.select(builder.literal(1L)).where(predicates.toArray(Predicate[]::new));
         return builder.exists(subquery);
@@ -154,10 +156,16 @@ public class MeetupSearchRepository {
     /**
      * 자리가 남은 구간인지.
      *
-     * <p>승인된 참가자가 아직 없어(S08) 정원이 곧 남은 자리다. 참가가 생기면 여기서 참가자 수를 빼야 한다.
+     * <p>참가 중인 인원을 세서 정원과 견준다. 세어 둔 칸을 두지 않기 때문에(데이터 모델) 여기서 센다.
      */
-    private Predicate seatsLeft(CriteriaBuilder builder, Root<MeetupSlot> slot) {
-        return builder.greaterThan(slot.get("capacity"), 0);
+    private Predicate seatsLeft(CriteriaBuilder builder, CriteriaQuery<?> query, Root<MeetupSlot> slot) {
+        Subquery<Long> taken = query.subquery(Long.class);
+        Root<Participant> participant = taken.from(Participant.class);
+        taken.select(builder.count(participant))
+                .where(
+                        builder.equal(participant.get("slot"), slot),
+                        builder.equal(participant.get("status"), ParticipationStatus.JOINED));
+        return builder.greaterThan(slot.get("capacity").as(Long.class), taken);
     }
 
     /**

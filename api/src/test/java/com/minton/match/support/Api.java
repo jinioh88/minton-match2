@@ -83,6 +83,32 @@ public final class Api {
         return signedUp.withAccessToken(completed.string("accessToken"));
     }
 
+    /**
+     * 갱신 토큰으로 새 접근 토큰을 받는다.
+     *
+     * <p>테스트에서 시계를 앞으로 옮기면 접근 토큰도 만료된다(같은 시계를 쓴다). 옮긴 뒤 이것으로 새 토큰을 받는다. 갱신 토큰은 30일이라
+     * 며칠 옮겨도 살아 있다.
+     *
+     * <p><b>갱신 토큰은 한 번 쓰면 버려진다.</b> 두 번 옮겨야 하면 돌려받은 갱신 토큰으로 이어서 받는다.
+     */
+    public static Tokens refresh(RestTestClient client, String refreshToken) {
+        Map<?, ?> body = client.post()
+                .uri("/api/v1/auth/token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("refreshToken", refreshToken))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody();
+        return new Tokens(
+                String.valueOf(body.get("accessToken")), String.valueOf(body.get("refreshToken")));
+    }
+
+    /** 재발급받은 토큰 한 쌍. */
+    public record Tokens(String accessToken, String refreshToken) {}
+
     public static void bearer(HttpHeaders headers, String accessToken) {
         headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
     }

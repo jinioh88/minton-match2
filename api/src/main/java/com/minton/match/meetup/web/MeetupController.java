@@ -11,9 +11,12 @@ import com.minton.match.meetup.domain.MeetupType;
 import com.minton.match.meetup.error.MeetupErrorCode;
 import com.minton.match.meetup.service.MeetupPolicy;
 import com.minton.match.meetup.service.MeetupSearchConditions;
+import com.minton.match.meetup.service.MeetupDetailAssembler;
+import com.minton.match.meetup.service.MeetupViewFactory;
 import com.minton.match.meetup.service.MeetupService;
 import com.minton.match.meetup.service.MeetupViewer;
 import com.minton.match.meetup.web.dto.CalendarDayResponse;
+import com.minton.match.meetup.web.dto.MeetupCancellationResponse;
 import com.minton.match.meetup.web.dto.MeetupCreateRequest;
 import com.minton.match.meetup.web.dto.MeetupDetailResponse;
 import com.minton.match.meetup.web.dto.MeetupPageResponse;
@@ -56,12 +59,20 @@ public class MeetupController {
 
     private final MeetupService meetupService;
     private final MemberService memberService;
+    private final MeetupViewFactory viewFactory;
+    private final MeetupDetailAssembler detailAssembler;
     private final ConcurrencyRetry concurrencyRetry;
 
     public MeetupController(
-            MeetupService meetupService, MemberService memberService, ConcurrencyRetry concurrencyRetry) {
+            MeetupService meetupService,
+            MemberService memberService,
+            MeetupViewFactory viewFactory,
+            MeetupDetailAssembler detailAssembler,
+            ConcurrencyRetry concurrencyRetry) {
         this.meetupService = meetupService;
         this.memberService = memberService;
+        this.viewFactory = viewFactory;
+        this.detailAssembler = detailAssembler;
         this.concurrencyRetry = concurrencyRetry;
     }
 
@@ -73,7 +84,7 @@ public class MeetupController {
         Long memberId = CurrentMember.id();
         // 잠금 경합이 나면 다시 해야 하므로 트랜잭션 바깥에서 부른다.
         Meetup meetup = concurrencyRetry.call("모집 글 올리기", () -> meetupService.create(memberId, request.toCommand()));
-        return MeetupDetailResponse.of(meetup, viewer(memberId), false);
+        return detailAssembler.assemble(meetup.id(), viewer(memberId), false);
     }
 
     @Operation(summary = "모집 글 찾기", description = "지역, 날짜, 급수, 유형으로 찾는다 (S04). 가입하지 않아도 볼 수 있다")
@@ -92,7 +103,8 @@ public class MeetupController {
         MeetupViewer viewer = viewer(CurrentMember.idOrNull());
         MeetupSearchConditions conditions = conditions(
                 areaCodes, dateFrom, dateTo, skillLevels, type, beginnerWelcome, onlyForMe, viewer);
-        return MeetupPageResponse.of(meetupService.find(conditions, cursor, size), viewer);
+        MeetupService.MeetupPage page = meetupService.find(conditions, cursor, size);
+        return MeetupPageResponse.of(viewFactory.create(page.items()), page.nextCursor(), viewer);
     }
 
     @Operation(summary = "모임이 있는 날", description = "달력에 점을 찍을 날짜와 글 수 (S04)")
@@ -113,11 +125,27 @@ public class MeetupController {
     }
 
     @Operation(summary = "모집 글 상세", description = "모집 글과 현재 급수 구성 (S05). 공유 페이지도 같은 주소를 쓴다 (S06)")
-    @Transactional(readOnly = true)
     @GetMapping("/{meetupId}")
     public MeetupDetailResponse detail(@PathVariable Long meetupId) {
         MeetupViewer viewer = viewer(CurrentMember.idOrNull());
-        return MeetupDetailResponse.of(meetupService.get(meetupId), viewer, CurrentMember.isProfileRequired());
+        // 상세 조립이 읽기 트랜잭션을 들고 있다
+        return detailAssembler.assemble(meetupId, viewer, CurrentMember.isProfileRequired());
+    }
+
+    @Operation(summary = "마감하기 (주최자)", description = "더 이상 신청을 받지 않는다. 되돌릴 수 없다 (S11)")
+    @PostMapping("/{meetupId}/close")
+    public MeetupDetailResponse close(@PathVariable Long meetupId) {
+        Long hostId = CurrentMember.id();
+        concurrencyRetry.call("마감하기", () -> meetupService.close(hostId, meetupId));
+        return detailAssembler.assemble(meetupId, viewer(hostId), false);
+    }
+
+    @Operation(summary = "취소하기 (주최자)", description = "기다리는 신청과 참가를 함께 정리한다. 되돌릴 수 없다 (S11)")
+    @PostMapping("/{meetupId}/cancel")
+    public MeetupCancellationResponse cancel(@PathVariable Long meetupId) {
+        Long hostId = CurrentMember.id();
+        return MeetupCancellationResponse.of(
+                concurrencyRetry.call("모집 글 취소", () -> meetupService.cancel(hostId, meetupId)));
     }
 
     /** 토큰이 없으면 비회원, 있으면 급수와 성별까지 갖춘 회원. */

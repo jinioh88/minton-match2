@@ -19,16 +19,29 @@ public class MeetupCloseScheduler {
     private static final Logger log = LoggerFactory.getLogger(MeetupCloseScheduler.class);
 
     private final MeetupService meetupService;
+    private final ApplicationService applicationService;
 
-    public MeetupCloseScheduler(MeetupService meetupService) {
+    public MeetupCloseScheduler(MeetupService meetupService, ApplicationService applicationService) {
         this.meetupService = meetupService;
+        this.applicationService = applicationService;
     }
 
+    /**
+     * 시작한 글을 마감하고, 그 글에서 기다리던 신청을 정리한다 (B6, D37).
+     *
+     * <p>신청을 정리하지 않으면 신청자의 `내 모임`에 영원히 `승인 대기 중`으로 남는다.
+     *
+     * <p>이 작업이 늦어도 시작한 모임에 참가자가 생기지는 않는다. 승인은 상태가 아니라 <b>시작 시각</b>으로 막기 때문이다 (D50).
+     */
     @Scheduled(fixedDelayString = "PT1M")
     public void closeStartedMeetups() {
         int closed = meetupService.closeStartedMeetups();
         if (closed > 0) {
             log.info("시작 시각이 지난 모집 글 {}건을 마감했다", closed);
+        }
+        int expired = applicationService.expirePendingApplications();
+        if (expired > 0) {
+            log.info("시작 시각이 지난 글의 신청 {}건을 만료로 바꿨다", expired);
         }
     }
 }

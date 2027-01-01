@@ -6,6 +6,7 @@ import com.minton.match.meetup.domain.MatchType;
 import com.minton.match.meetup.domain.Meetup;
 import com.minton.match.meetup.domain.MeetupStatus;
 import com.minton.match.meetup.domain.MeetupType;
+import com.minton.match.meetup.service.MeetupView;
 import com.minton.match.meetup.service.MeetupViewer;
 import com.minton.match.member.web.dto.AreaResponse;
 import java.time.Instant;
@@ -36,7 +37,8 @@ public record MeetupCardResponse(
         List<MatchType> matchTypes,
         Integer feeWon) {
 
-    public static MeetupCardResponse of(Meetup meetup, MeetupViewer viewer) {
+    public static MeetupCardResponse of(MeetupView view, MeetupViewer viewer) {
+        Meetup meetup = view.meetup();
         return new MeetupCardResponse(
                 meetup.id(),
                 meetup.type(),
@@ -45,28 +47,28 @@ public record MeetupCardResponse(
                 meetup.endAt(),
                 AreaResponse.from(meetup.area()),
                 meetup.placeName(),
-                slots(meetup, viewer),
-                SkillCompositionResponse.of(meetup),
-                meetup.isBeginnerWelcome(),
-                meetup.beginnerSeatsLeft(),
-                forMe(meetup, viewer),
+                slots(view, viewer),
+                SkillCompositionResponse.of(view),
+                view.beginnerWelcome(),
+                view.beginnerSeatsLeft(),
+                forMe(view, viewer),
                 meetup.genderCondition(),
                 matchTypes(meetup),
                 meetup.feeWon());
     }
 
-    static List<MeetupSlotResponse> slots(Meetup meetup, MeetupViewer viewer) {
-        return meetup.slots().stream()
-                .map(slot -> MeetupSlotResponse.of(meetup, slot, viewer))
+    static List<MeetupSlotResponse> slots(MeetupView view, MeetupViewer viewer) {
+        return view.meetup().slots().stream()
+                .map(slot -> MeetupSlotResponse.of(view, slot, viewer))
                 .toList();
     }
 
     /** 급수를 가진 회원에게만 참·거짓을 준다. 비회원에게는 가릴 기준이 없다. */
-    static Boolean forMe(Meetup meetup, MeetupViewer viewer) {
+    static Boolean forMe(MeetupView view, MeetupViewer viewer) {
         if (!viewer.hasSkillLevel()) {
             return null;
         }
-        return meetup.isForMember(viewer.memberId(), viewer.skillLevel(), viewer.gender());
+        return view.isForMember(viewer.memberId(), viewer.skillLevel(), viewer.gender());
     }
 
     /** 고른 순서가 아니라 enum 순서로 돌려준다. 화면이 늘 같은 차례로 보여줄 수 있다. */

@@ -108,16 +108,6 @@ public class MeetupSlot {
         return capacity;
     }
 
-    /**
-     * 승인된 참가자 수.
-     *
-     * <p>신청과 승인은 S07, S08이라 지금은 늘 0이다. 그때 참가 기록을 세어 채운다. 따로 세어 둔 칸을 두지 않는 것은 데이터 모델의 결정이다.
-     */
-    public int takenCount() {
-        return 0;
-    }
-
-    public int seatsLeft() {
-        return capacity - takenCount();
-    }
+    // 참가 인원과 남은 자리는 여기서 계산하지 않는다. 참가 기록을 세어야 알 수 있어
+    // MeetupView가 들고 있다. 따로 세어 둔 칸을 두지 않는 것은 데이터 모델의 결정이다.
 }

@@ -1,6 +1,6 @@
 package com.minton.match.meetup.web.dto;
 
-import com.minton.match.meetup.service.MeetupService;
+import com.minton.match.meetup.service.MeetupView;
 import com.minton.match.meetup.service.MeetupViewer;
 import java.util.List;
 
@@ -11,11 +11,8 @@ import java.util.List;
  */
 public record MeetupPageResponse(List<MeetupCardResponse> items, String nextCursor) {
 
-    public static MeetupPageResponse of(MeetupService.MeetupPage page, MeetupViewer viewer) {
+    public static MeetupPageResponse of(List<MeetupView> views, String nextCursor, MeetupViewer viewer) {
         return new MeetupPageResponse(
-                page.items().stream()
-                        .map(meetup -> MeetupCardResponse.of(meetup, viewer))
-                        .toList(),
-                page.nextCursor());
+                views.stream().map(view -> MeetupCardResponse.of(view, viewer)).toList(), nextCursor);
     }
 }

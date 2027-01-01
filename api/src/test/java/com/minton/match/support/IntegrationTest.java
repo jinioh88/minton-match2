@@ -14,6 +14,11 @@ import org.springframework.test.context.ActiveProfiles;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class, StubSocialVerifier.class})
+@Import({
+    TestcontainersConfiguration.class,
+    FixedClockConfiguration.class,
+    StubSocialVerifier.class,
+    SqlRecordingConfiguration.class
+})
 @ActiveProfiles("test")
 public @interface IntegrationTest {}

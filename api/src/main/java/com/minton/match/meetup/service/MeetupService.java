@@ -5,13 +5,19 @@ import com.minton.match.common.error.BusinessException;
 import com.minton.match.common.error.CommonErrorCode;
 import com.minton.match.common.reference.Area;
 import com.minton.match.common.support.Kst;
+import com.minton.match.meetup.domain.Application;
+import com.minton.match.meetup.domain.ApplicationStatus;
 import com.minton.match.meetup.domain.GenderCondition;
 import com.minton.match.meetup.domain.MatchType;
 import com.minton.match.meetup.domain.Meetup;
 import com.minton.match.meetup.domain.MeetupStatus;
+import com.minton.match.meetup.domain.Participant;
+import com.minton.match.meetup.domain.ParticipationStatus;
 import com.minton.match.meetup.error.MeetupDuplicatedException;
 import com.minton.match.meetup.error.MeetupErrorCode;
+import com.minton.match.meetup.repository.ApplicationRepository;
 import com.minton.match.meetup.repository.MeetupRepository;
+import com.minton.match.meetup.repository.ParticipantRepository;
 import com.minton.match.meetup.repository.MeetupSearchRepository;
 import com.minton.match.member.domain.Member;
 import com.minton.match.member.error.MemberErrorCode;
@@ -33,6 +39,8 @@ public class MeetupService {
     private final MeetupRepository meetupRepository;
     private final MeetupSearchRepository meetupSearchRepository;
     private final MemberRepository memberRepository;
+    private final ApplicationRepository applicationRepository;
+    private final ParticipantRepository participantRepository;
     private final MeetupPolicy policy;
     private final Clock clock;
 
@@ -40,11 +48,15 @@ public class MeetupService {
             MeetupRepository meetupRepository,
             MeetupSearchRepository meetupSearchRepository,
             MemberRepository memberRepository,
+            ApplicationRepository applicationRepository,
+            ParticipantRepository participantRepository,
             MeetupPolicy policy,
             Clock clock) {
         this.meetupRepository = meetupRepository;
         this.meetupSearchRepository = meetupSearchRepository;
         this.memberRepository = memberRepository;
+        this.applicationRepository = applicationRepository;
+        this.participantRepository = participantRepository;
         this.policy = policy;
         this.clock = clock;
     }
@@ -143,6 +155,62 @@ public class MeetupService {
         }
         Boolean forMe = conditions.onlyForMe() ? Boolean.TRUE : null;
         return meetupSearchRepository.countByDate(conditions, clock.instant(), forMe);
+    }
+
+    /**
+     * 주최자가 마감한다 (S11). <b>되돌릴 수 없다.</b>
+     *
+     * <p>받아 둔 신청은 그대로 두고 승인할 수 있다(D42). 마감은 새 신청을 받지 않는 것이다.
+     */
+    @Transactional
+    public Meetup close(Long hostId, Long meetupId) {
+        Meetup meetup = lockAsHost(hostId, meetupId);
+        if (!meetup.status().isOpen()) {
+            throw new BusinessException(MeetupErrorCode.MEETUP_NOT_OPEN, meetup.status().name());
+        }
+        meetup.close();
+        return meetup;
+    }
+
+    /**
+     * 주최자가 취소한다 (S11). <b>되돌릴 수 없다.</b>
+     *
+     * <p>기다리는 신청과 참가 중인 사람을 모두 {@code CANCELED_BY_HOST}로 바꾼다(D41).
+     * <b>참가자의 늦은 취소로는 기록하지 않는다</b> — 주최자가 취소한 것이다.
+     *
+     * <p><b>시작 시각부터는 취소할 수 없다</b>(D50).
+     */
+    @Transactional
+    public CancellationResult cancel(Long hostId, Long meetupId) {
+        Instant now = clock.instant();
+        Meetup meetup = lockAsHost(hostId, meetupId);
+        if (meetup.status() == MeetupStatus.CANCELED) {
+            throw new BusinessException(MeetupErrorCode.MEETUP_ALREADY_CANCELED);
+        }
+        if (meetup.hasStarted(now)) {
+            throw new BusinessException(MeetupErrorCode.MEETUP_ALREADY_STARTED);
+        }
+
+        List<Application> pending =
+                applicationRepository.findAllByMeetupIdAndStatus(meetupId, ApplicationStatus.PENDING);
+        pending.forEach(application -> application.cancelByHost(now));
+
+        List<Participant> joined =
+                participantRepository.findAllByMeetupIdAndStatus(meetupId, ParticipationStatus.JOINED);
+        joined.forEach(participant -> participant.cancelByHost(now));
+
+        meetup.cancel();
+        return new CancellationResult(meetup, pending.size(), joined.size());
+    }
+
+    private Meetup lockAsHost(Long hostId, Long meetupId) {
+        Meetup meetup = meetupRepository
+                .findByIdForUpdate(meetupId)
+                .orElseThrow(() -> new BusinessException(MeetupErrorCode.MEETUP_NOT_FOUND, String.valueOf(meetupId)));
+        if (!meetup.isHostedBy(hostId)) {
+            throw new BusinessException(MeetupErrorCode.NOT_HOST);
+        }
+        return meetup;
     }
 
     /** 시작 시각이 지난 글을 마감한다 (B6, D32). 돌아온 수는 이번에 마감한 글 수다. */
@@ -256,4 +324,7 @@ public class MeetupService {
 
     /** 나눠 불러온 목록 한 쪽. */
     public record MeetupPage(List<Meetup> items, String nextCursor) {}
+
+    /** 글을 취소한 결과. 몇 명에게 영향이 갔는지 함께 돌려준다. */
+    public record CancellationResult(Meetup meetup, int canceledApplicationCount, int canceledParticipantCount) {}
 }

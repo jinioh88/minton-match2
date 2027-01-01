@@ -2,8 +2,8 @@ package com.minton.match.meetup.web.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.minton.match.common.domain.SkillLevel;
-import com.minton.match.meetup.domain.Meetup;
 import com.minton.match.meetup.domain.MeetupSlot;
+import com.minton.match.meetup.service.MeetupView;
 import com.minton.match.meetup.service.MeetupViewer;
 
 /**
@@ -24,14 +24,31 @@ public record MeetupSlotResponse(
         Boolean forMe,
         Boolean myLevelInRange) {
 
-    public static MeetupSlotResponse of(Meetup meetup, MeetupSlot slot, MeetupViewer viewer) {
+    /**
+     * 내 신청·참가와 신청자 정보에 끼워 넣는 구간.
+     *
+     * <p>정원과 인원은 <b>실제 값</b>을 넣는다. 화면이 이 값으로 자리가 남았는지 판단한다. 내 급수 표시
+     * ({@code forMe}, {@code myLevelInRange})는 넣지 않는다 — 그 자리에서는 누구의 급수를 견줄지가 분명하지 않고,
+     * 같은 응답의 {@code slots}에 들어 있다.
+     */
+    public static MeetupSlotResponse ofCounts(MeetupView view, MeetupSlot slot) {
+        return new MeetupSlotResponse(
+                slot.id(),
+                slot.minSkillLevel(),
+                slot.maxSkillLevel(),
+                slot.label(),
+                slot.capacity(),
+                view.takenCount(slot),
+                view.seatsLeft(slot),
+                null,
+                null);
+    }
+
+    public static MeetupSlotResponse of(MeetupView view, MeetupSlot slot, MeetupViewer viewer) {
         Boolean myLevelInRange = viewer.hasSkillLevel() ? slot.covers(viewer.skillLevel()) : null;
         Boolean forMe = viewer.hasSkillLevel()
-                ? Boolean.valueOf(slot.covers(viewer.skillLevel())
-                        && slot.seatsLeft() > 0
-                        && meetup.status().isOpen()
-                        && !meetup.isHostedBy(viewer.memberId())
-                        && meetup.genderCondition().matches(viewer.gender()))
+                ? Boolean.valueOf(
+                        view.isForMember(slot, viewer.memberId(), viewer.skillLevel(), viewer.gender()))
                 : null;
         return new MeetupSlotResponse(
                 slot.id(),
@@ -39,8 +56,8 @@ public record MeetupSlotResponse(
                 slot.maxSkillLevel(),
                 slot.label(),
                 slot.capacity(),
-                slot.takenCount(),
-                slot.seatsLeft(),
+                view.takenCount(slot),
+                view.seatsLeft(slot),
                 forMe,
                 myLevelInRange);
     }

@@ -38,6 +38,41 @@ final class Meetups {
         return create(client, token, request -> {});
     }
 
+    /** 신청한다. 돌려주는 것은 신청 번호다. */
+    static Long apply(RestTestClient client, String token, Long meetupId, String message) {
+        Map<?, ?> applied = client.post()
+                .uri("/api/v1/meetups/{id}/applications", meetupId)
+                .headers(headers -> bearer(headers, token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(message == null ? Map.of() : Map.of("message", message))
+                .exchange()
+                .expectStatus()
+                .isCreated()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody();
+        return Long.valueOf(String.valueOf(applied.get("applicationId")));
+    }
+
+    static Long apply(RestTestClient client, String token, Long meetupId) {
+        return apply(client, token, meetupId, null);
+    }
+
+    /** 승인한다. */
+    static void approve(RestTestClient client, String hostToken, Long applicationId) {
+        client.post()
+                .uri("/api/v1/applications/{id}/approve", applicationId)
+                .headers(headers -> bearer(headers, hostToken))
+                .exchange()
+                .expectStatus()
+                .isOk();
+    }
+
+    /** 신청하고 바로 승인까지 한다. 참가자를 만들 때 쓴다. */
+    static void join(RestTestClient client, String hostToken, String memberToken, Long meetupId) {
+        approve(client, hostToken, apply(client, memberToken, meetupId));
+    }
+
     /** 모집 글을 올리고 번호를 돌려준다. */
     static Long create(RestTestClient client, String token, Consumer<Map<String, Object>> customizer) {
         Map<?, ?> created = client.post()
