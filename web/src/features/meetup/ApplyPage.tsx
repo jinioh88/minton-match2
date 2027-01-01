@@ -25,30 +25,17 @@ const draftName = (id: string) => `apply:${id}`;
 /** 신청하기(A07). */
 export function ApplyPage({ id }: { id: string }) {
   const path = `/m/${id}/apply`;
-  /** 겹치는 모임을 보고 돌아올 수 있으므로 적던 내용을 남긴다. */
-  const keep = useRef(false);
-
-  useEffect(() => {
-    keep.current = false;
-    return () => {
-      // 로그인하러 갔을 때도 남긴다. 그 밖에 이 화면을 나가면 지운다.
-      const { pathname } = window.location;
-      const loggingIn = /^\/(login|signup)(\/|$)/.test(pathname);
-      if (!keep.current && !loggingIn && pathname !== path) clearDraft(draftName(id));
-    };
-  }, [id, path]);
-
   return (
     <MemberGate title="신청하기" from={path}>
       {/* 다른 회원으로 바뀌면 앞사람이 적던 내용을 버린다. */}
       {(profile) => (
-        <ApplyForm key={profile.memberId} id={id} me={profile} onPeek={() => (keep.current = true)} />
+        <ApplyForm key={profile.memberId} id={id} me={profile} />
       )}
     </MemberGate>
   );
 }
 
-function ApplyForm({ id, me, onPeek }: { id: string; me: Profile; onPeek: () => void }) {
+function ApplyForm({ id, me }: { id: string; me: Profile }) {
   const router = useRouter();
   const showToast = useToast();
   const { session } = useSession();
@@ -71,10 +58,15 @@ function ApplyForm({ id, me, onPeek }: { id: string; me: Profile; onPeek: () => 
     if (meetup && !applicable && !acting && !finished.current) void returnTo(router, detail);
   }, [meetup, applicable, acting, router, detail]);
 
+  /** 이 화면과 로그인 화면, 잠깐 보고 올 `peek`에 있는 동안만 남긴다. */
+  const save = (value: string, ...peek: string[]) => {
+    if (value === "") clearDraft(draftName(id));
+    else saveDraft(draftName(id), me.memberId, value, [`${detail}/apply`, ...peek]);
+  };
+
   const change = (value: string) => {
     setMessage(value);
-    if (value === "") clearDraft(draftName(id));
-    else saveDraft(draftName(id), me.memberId, value);
+    save(value);
   };
 
   const send = async () => {
@@ -153,7 +145,7 @@ function ApplyForm({ id, me, onPeek }: { id: string; me: Profile; onPeek: () => 
               <AppButtonLink
                 href={`/m/${meetup.conflict.meetupId}`}
                 kind="secondary"
-                onClick={onPeek}
+                onClick={() => save(message, `/m/${meetup.conflict?.meetupId}`)}
               >
                 그 모임 보기
               </AppButtonLink>

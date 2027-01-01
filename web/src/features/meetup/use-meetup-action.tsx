@@ -7,6 +7,8 @@ type Options = {
   failTitle: string;
   /** 이미 처리됐다는 뜻의 오류. 앞서 답을 놓친 요청이면 성공으로 본다. */
   doneCodes?: string[];
+  /** 그 오류만으로는 처리됐는지 알 수 없을 때, 앞서 답을 놓친 요청이 처리됐는지 확인한다. */
+  confirmDone?: () => Promise<boolean>;
 };
 
 /** `failed`면 그 자리에서 다시 누를 수 있다. `refused`면 상황이 바뀌어 처리되지 않았다. */
@@ -27,7 +29,7 @@ export function useMeetupAction<Name extends string>(refresh?: () => Promise<voi
   const run = async (
     name: Name,
     send: () => Promise<unknown>,
-    { failTitle, doneCodes = [] }: Options,
+    { failTitle, doneCodes = [], confirmDone = async () => true }: Options,
   ): Promise<Result> => {
     let refused: string | null = null;
     try {
@@ -37,7 +39,16 @@ export function useMeetupAction<Name extends string>(refresh?: () => Promise<voi
         setError(errorMessage(error));
         return "failed";
       }
-      if (!(unconfirmed.current.has(name) && doneCodes.includes(error.code))) {
+      let done = false;
+      if (unconfirmed.current.has(name) && doneCodes.includes(error.code)) {
+        try {
+          done = await confirmDone();
+        } catch (error) {
+          setError(errorMessage(error));
+          return "failed";
+        }
+      }
+      if (!done) {
         if (error.status === 0 || error.status >= 500) unconfirmed.current.add(name);
         const changed =
           [400, 404, 409].includes(error.status) && Object.keys(error.fields).length === 0;

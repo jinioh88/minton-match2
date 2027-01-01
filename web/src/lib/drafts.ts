@@ -5,13 +5,14 @@
 const PREFIX = "draft:";
 const CHANNEL = "logout";
 
-type Saved<T> = { memberId: number; value: T };
+/** `stay`가 있으면 그 화면과 로그인, 가입 밖으로 나갈 때 지운다. */
+type Saved<T> = { memberId: number; value: T; stay?: string[] };
 
 const storage = () => (typeof window === "undefined" ? undefined : window.sessionStorage);
 
-export function saveDraft<T>(name: string, memberId: number, value: T): void {
+export function saveDraft<T>(name: string, memberId: number, value: T, stay?: string[]): void {
   try {
-    storage()?.setItem(PREFIX + name, JSON.stringify({ memberId, value } satisfies Saved<T>));
+    storage()?.setItem(PREFIX + name, JSON.stringify({ memberId, value, stay } satisfies Saved<T>));
   } catch {
     // 저장 공간을 막은 브라우저에서는 화면에만 남는다.
   }
@@ -33,6 +34,20 @@ export function clearDraft(name: string): void {
     storage()?.removeItem(PREFIX + name);
   } catch {
     // 저장한 적도 없다.
+  }
+}
+
+/** `pathname`으로 옮겼을 때 더는 이어서 적지 않을 것을 지운다. */
+export function clearLeftDrafts(pathname: string): void {
+  if (/^\/(login|signup)(\/|$)/.test(pathname)) return;
+  try {
+    for (const key of Object.keys(storage() ?? {})) {
+      if (!key.startsWith(PREFIX)) continue;
+      const saved = JSON.parse(storage()?.getItem(key) ?? "null") as Saved<unknown> | null;
+      if (saved?.stay && !saved.stay.includes(pathname)) storage()?.removeItem(key);
+    }
+  } catch {
+    // 깨진 값은 읽을 때 지운다.
   }
 }
 

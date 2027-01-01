@@ -235,6 +235,7 @@ test.each(CHANGES)("%s은 이 사이트에서 로그인한 회원만 할 수 있
 test("신청자, 참가자, 내 모임은 비회원으로 읽지 않고 저장되지 않게 답한다", async () => {
   const reads = [
     (cookie: string) => getApplicants(get("/", cookie), meetupOf("7")),
+    (cookie: string) => getApplicants(get("/?status=APPROVED&page=2", cookie), meetupOf("7")),
     (cookie: string) => getParticipants(get("/?includeCanceled=true", cookie), meetupOf("7")),
     (cookie: string) => getMyMeetups(get("/?when=PAST&role=HOST", cookie)),
   ];
@@ -246,6 +247,7 @@ test("신청자, 참가자, 내 모임은 비회원으로 읽지 않고 저장�
   }
   expect(fetchMock.mock.calls.map(([url]) => String(url).replace(/^.*\/api\/v1/, ""))).toEqual([
     "/meetups/7/applications",
+    "/meetups/7/applications?status=APPROVED",
     "/meetups/7/participants?includeCanceled=true",
     "/members/me/meetups?when=PAST",
   ]);

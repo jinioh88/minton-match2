@@ -67,13 +67,28 @@ function Decision({ meetupId, applicationId }: Props) {
     );
   }
 
+  /** 신청은 승인된 뒤 참가를 취소해도 `APPROVED`로 남는다. */
+  const isApproved = async () => {
+    const approved = await request<Applicant[]>(
+      "GET",
+      `/api/meetups/${meetupId}/applications?status=APPROVED`,
+    );
+    return approved.some((item) => item.applicationId === applicationId);
+  };
+
   const decide = async (decision: "approve" | "reject", failTitle: string, done: string) => {
     setConfirming(false);
     setDeciding(applicant);
     const result = await act(
       decision,
       () => request("POST", `/api/applications/${applicationId}/${decision}`),
-      { failTitle },
+      {
+        failTitle,
+        ...(decision === "approve" && {
+          doneCodes: ["APPLICATION_NOT_PENDING"],
+          confirmDone: isApproved,
+        }),
+      },
     );
     if (result === "failed") return setDeciding(null);
     if (result === "done") showToast(done);

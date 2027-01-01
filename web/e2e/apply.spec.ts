@@ -554,6 +554,96 @@ test("취소를 확인하는 사이 24시간 전이 지나면 서버의 결과�
   await expect(page.getByText("참가를 취소했어요. 늦은 취소로 기록됐어요").first()).toBeVisible();
 });
 
+test("승인의 답을 놓친 뒤 다시 누르면 실제로 승인됐을 때만 성공으로 보여준다", async ({ page }) => {
+  const guests = await Promise.all([guestOf(), guestOf(), guestOf()]);
+  const [approved, withdrawn, elsewhere] = guests;
+  const host = await newHost();
+  const id = await host.open();
+  const manage = `/m/${id}/manage`;
+  const open = async (guest: (typeof guests)[number]) => {
+    await guest.apply(id);
+    await comeBack(page);
+    await page.getByRole("link", { name: new RegExp(guest.nickname) }).click();
+    await expect(heading(page, guest.nickname)).toBeVisible();
+  };
+  const refused = async () => {
+    await expect(sheet(page)).toContainText("승인하지 못했어요");
+    await expect(sheet(page)).toContainText("이미 처리한 신청이에요");
+    await button(page, "확인했어요").click();
+    await expectPath(page, manage);
+  };
+  await logIn(page, host.id, manage);
+
+  // api는 승인했지만 답만 놓친다. 승인됐는지 확인하지 못하는 동안에는 성공이라고 하지 않는다.
+  await open(approved);
+  await page.route("**/approve", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await page.route("**/applications?status=APPROVED", (route) => route.abort());
+  await button(page, "승인").click();
+  await expect(alert(page)).toContainText("인터넷 연결을 확인");
+  await page.unroute("**/approve");
+  const checked = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith("status=APPROVED"),
+  );
+  await button(page, "승인").click();
+  await checked;
+  await expect(alert(page)).toContainText("인터넷 연결을 확인");
+  await expect(sheet(page)).toHaveCount(0);
+  await page.unroute("**/applications?status=APPROVED");
+  await button(page, "승인").click();
+  await expectPath(page, manage);
+  await expect(page.getByText(`${approved.nickname} 님을 승인했어요`).first()).toBeVisible();
+  await expect(heading(page, "참가자 1명")).toBeVisible();
+
+  // 승인이 닿지 않았고 그사이 신청자가 취소했다.
+  await open(withdrawn);
+  await page.route("**/approve", (route) => route.abort());
+  await button(page, "승인").click();
+  await expect(alert(page)).toContainText("인터넷 연결을 확인");
+  await page.unroute("**/approve");
+  await withdrawn.withdraw(id);
+  await button(page, "승인").click();
+  await refused();
+
+  // 답을 놓친 적이 없으면 다른 기기에서 승인했어도 이유를 알린다.
+  await open(elsewhere);
+  await host.approveAll(id);
+  await button(page, "승인").click();
+  await refused();
+});
+
+test("신청하기로 돌아오지 않으면 한마디를 지운다", async ({ page, context }) => {
+  const [host, other, me] = await Promise.all([newHost(), newHost(), guestOf()]);
+  const [id, overlapping] = await Promise.all([host.open(), other.open()]);
+  await me.apply(overlapping);
+  const apply = `/m/${id}/apply`;
+  const saved = () => page.evaluate(() => JSON.stringify(sessionStorage));
+  await logIn(page, me.id, apply);
+
+  await message(page).fill("보고 올게요");
+  await link(page, "그 모임 보기").click();
+  await expectPath(page, `/m/${overlapping}`);
+  await expect(button(page, "신청 취소")).toBeVisible();
+  await page.reload();
+  await expect(button(page, "신청 취소")).toBeVisible();
+  expect(await saved()).toContain("보고 올게요");
+  await page.goto("/my-meetups");
+  await expect.poll(saved).not.toContain("보고 올게요");
+
+  await page.goto(apply);
+  await expect(message(page)).toHaveValue("");
+  await message(page).fill("로그인하고 올게요");
+  await context.clearCookies();
+  await page.reload();
+  await link(page, "가입하고 시작하기").click();
+  await expect(link(page, "카카오 로그인")).toBeVisible();
+  expect(await saved()).toContain("로그인하고 올게요");
+  await page.goto("/");
+  await expect.poll(saved).not.toContain("로그인하고 올게요");
+});
+
 /** 몇 시간 뒤의 정각(UTC). */
 function inHours(hours: number): string {
   const date = new Date(Date.now() + hours * 60 * 60 * 1000);

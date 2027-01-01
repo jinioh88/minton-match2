@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api-client";
 import { useMeetupAction } from "./use-meetup-action";
 
 const send = vi.fn<() => Promise<unknown>>();
+const confirmDone = vi.fn<() => Promise<boolean>>();
 const refresh = vi.fn(async () => {});
 const results: string[] = [];
 
@@ -17,6 +18,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   send.mockReset();
+  confirmDone.mockReset().mockResolvedValue(true);
   refresh.mockClear();
   results.length = 0;
 });
@@ -28,7 +30,11 @@ function Page() {
       <button
         onClick={async () => {
           results.push(
-            await action.act("apply", send, { failTitle: "신청하지 못했어요", doneCodes: ["DONE"] }),
+            await action.act("apply", send, {
+              failTitle: "신청하지 못했어요",
+              doneCodes: ["DONE"],
+              confirmDone,
+            }),
           );
         }}
       >
@@ -74,6 +80,7 @@ test("처음부터 이미 처리됐다고 하거나 상황이 바뀌었으면 �
   press();
   await screen.findByText("신청하지 못했어요");
   expect(screen.getByText("이미 신청했어요")).toBeInTheDocument();
+  expect(confirmDone).not.toHaveBeenCalled();
   expect(refresh).toHaveBeenCalledTimes(1);
   expect(results).toEqual([]);
   fireEvent.click(screen.getByText("확인했어요"));
@@ -88,4 +95,21 @@ test("잠깐 처리하지 못했으면 그 자리에서 다시 누를 수 있다
   await waitFor(() => expect(screen.getByTestId("error")).toHaveTextContent("잠시 후"));
   press();
   await waitFor(() => expect(results).toEqual(["failed", "done"]));
+});
+
+test("답을 놓친 요청이 처리됐는지 확인하지 못하면 다시 누를 수 있고, 처리되지 않았으면 이유를 알린다", async () => {
+  send.mockRejectedValueOnce(new ApiError(0, "NETWORK", "연결 오류"));
+  send.mockRejectedValue(new ApiError(409, "DONE", "이미 처리한 신청이에요"));
+  confirmDone.mockRejectedValueOnce(new ApiError(0, "NETWORK", "확인 오류"));
+  confirmDone.mockResolvedValueOnce(false);
+  render(<Page />);
+  press();
+  await waitFor(() => expect(results).toEqual(["failed"]));
+  press();
+  await waitFor(() => expect(screen.getByTestId("error")).toHaveTextContent("확인 오류"));
+  expect(refresh).not.toHaveBeenCalled();
+  press();
+  await screen.findByText("신청하지 못했어요");
+  fireEvent.click(screen.getByText("확인했어요"));
+  await waitFor(() => expect(results).toEqual(["failed", "failed", "refused"]));
 });
