@@ -1,0 +1,95 @@
+.head {
+  display: flex;
+  align-items: center;
+}
+
+.month {
+  flex: 1;
+  font: var(--font-card-title);
+  text-align: center;
+}
+
+.turn {
+  display: grid;
+  place-items: center;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.turn[aria-disabled] {
+  color: var(--color-disabled-text);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.turn svg {
+  width: var(--space-xxl);
+  height: var(--space-xxl);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 너비 320에서도 칸을 44보다 넓게 두려고 창의 옆 여백까지 쓴다. */
+.grid {
+  width: calc(100% + 2 * var(--space-lg));
+  margin-inline: calc(-1 * var(--space-lg));
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.grid th {
+  padding: var(--space-xs) 0;
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.grid td {
+  padding: 0;
+}
+
+.day {
+  position: relative;
+  width: 100%;
+  height: var(--size-input);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: var(--font-button);
+  cursor: pointer;
+}
+
+.day[aria-disabled] {
+  color: var(--color-disabled-text);
+  font-weight: 400;
+  cursor: default;
+}
+
+.day[aria-pressed="true"] {
+  background: var(--color-brand);
+  color: var(--color-text-on-brand);
+}
+
+.dot {
+  position: absolute;
+  bottom: var(--space-xs);
+  left: 50%;
+  width: var(--space-xs);
+  height: var(--space-xs);
+  border-radius: var(--radius-full);
+  background: var(--color-brand-strong);
+  transform: translateX(-50%);
+}
+
+.day[aria-pressed="true"] .dot {
+  background: var(--color-text-on-brand);
+}

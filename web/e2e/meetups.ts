@@ -18,7 +18,7 @@ async function post<T>(path: string, body: object, token?: string): Promise<T> {
 }
 
 /** 급수가 B인 주최자. 화면을 거치지 않고 api로 가입한다. */
-export async function newHost() {
+export async function newHost(profile: object = {}) {
   const { id, nickname } = newMember();
   const { signupToken } = await post<{ signupToken: string }>("/auth/social-login", {
     provider: "KAKAO",
@@ -31,11 +31,12 @@ export async function newHost() {
   });
   const { accessToken } = await post<{ accessToken: string }>(
     "/members/me/profile",
-    { nickname, gender: "FEMALE", skillLevel: "B", areaCodes: ["11380"] },
+    { nickname, gender: "FEMALE", skillLevel: "B", areaCodes: ["11380"], ...profile },
     tokens.accessToken,
   );
 
   return {
+    id,
     nickname,
     /** 일주일 뒤 한국 시간 19시부터 22시까지의 글을 올린다. */
     async open(changes: object = {}) {

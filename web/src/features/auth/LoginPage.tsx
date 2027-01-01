@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AppButton } from "@/components/AppButton";
 import { PageLayout } from "@/components/PageLayout";
+import { cameBack, canGoBack } from "@/lib/navigation";
 import { withFrom } from "@/lib/safe-path";
 import styles from "./auth.module.css";
 import { useLastProvider } from "./last-provider";
@@ -18,13 +19,14 @@ export function LoginPage({ from, enabled, failed }: Props) {
   const lastProvider = useLastProvider();
 
   useEffect(() => {
-    if (status === "member") router.replace(from);
+    // 로그인을 마친 사람이 뒤로 가서 왔으면 방금 본 화면으로 되돌리지 않는다.
+    if (status === "member") router.replace(cameBack() ? "/" : from);
     if (status === "profileRequired") router.replace(withFrom("/signup/profile", from));
   }, [status, from, router]);
 
   return (
     <PageLayout
-      onBack={() => router.push(from)}
+      onBack={() => (canGoBack() ? router.back() : router.push(from))}
       error={failed ? "카카오 로그인을 마치지 못했어요. 다시 시도해 주세요" : null}
       footer={
         <>

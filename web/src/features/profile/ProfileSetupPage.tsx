@@ -6,6 +6,7 @@ import { AppButton } from "@/components/AppButton";
 import { useToast } from "@/components/AppToast";
 import { LoadError, PageLayout } from "@/components/PageLayout";
 import { Loading } from "@/components/Spinner";
+import { StepProgress } from "@/components/StepProgress";
 import { useSession } from "@/features/auth/session";
 import { ApiError, errorMessage, refreshTokens, request } from "@/lib/api-client";
 import { addLayer, clearLayers } from "@/lib/history-layers";
@@ -152,17 +153,7 @@ function SetupForm({ from }: { from: string }) {
         </AppButton>
       }
     >
-      <div
-        role="progressbar"
-        aria-label="프로필 입력"
-        aria-valuemin={1}
-        aria-valuemax={STEPS}
-        aria-valuenow={step + 1}
-        aria-valuetext={`${STEPS}단계 중 ${step + 1}단계`}
-        className={styles.progress}
-      >
-        <span style={{ width: `${((step + 1) / STEPS) * 100}%` }} />
-      </div>
+      <StepProgress label="프로필 입력" step={step} count={STEPS} />
       <div className={styles.fields}>
         {step === 0 && (
           <>

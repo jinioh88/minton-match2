@@ -1,3 +1,5 @@
+import { clearDrafts } from "./drafts";
+
 /** 요청이 실패했다. `message`는 화면에 그대로 보여줄 수 있다. */
 export class ApiError extends Error {
   constructor(
@@ -5,6 +7,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly fields: Record<string, string> = {},
+    /** 오류와 함께 온 모집 글 번호. 같은 글이 이미 있을 때 온다. */
+    readonly meetupId?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -37,7 +41,7 @@ export function onLoggedOut(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-type Method = "GET" | "POST" | "PATCH";
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 async function send(method: Method, path: string, body?: unknown): Promise<unknown> {
   let response: Response;
@@ -66,12 +70,14 @@ async function send(method: Method, path: string, body?: unknown): Promise<unkno
     code?: string;
     message?: string;
     fields?: { field: string; message: string }[];
+    meetupId?: number;
   };
   throw new ApiError(
     response.status,
     error.code ?? "UNKNOWN",
     error.message ?? "잠시 후 다시 시도해 주세요",
     Object.fromEntries((error.fields ?? []).map(({ field, message }) => [field, message])),
+    error.meetupId,
   );
 }
 
@@ -117,6 +123,16 @@ export function request<T>(method: Method, path: string, body?: unknown): Promis
   });
 }
 
+/** 누구나 볼 수 있는 것을 읽는다. 로그인이 끝났으면 비회원으로 다시 읽는다. */
+export async function requestAsViewer<T>(path: string): Promise<T> {
+  try {
+    return await request<T>("GET", path);
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 401)) throw error;
+    return request<T>("GET", path);
+  }
+}
+
 /** 회원 상태가 바뀐 접근 토큰을 새로 받는다. */
 export function refreshTokens(): Promise<unknown> {
   return notifyLoggedOut(() => exclusive(() => send("POST", "/api/auth/refresh")));
@@ -130,5 +146,6 @@ export async function logout(): Promise<void> {
     // 이미 끝난 로그인이면 로그아웃된 것과 같다.
     if (!(error instanceof ApiError && error.status === 401)) throw error;
   }
+  clearDrafts();
   listeners.forEach((listener) => listener());
 }

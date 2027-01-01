@@ -14,6 +14,8 @@ type Props = {
   /** 2줄 이상이면 여러 줄 입력창이 된다. */
   rows?: number;
   inputMode?: "text" | "numeric";
+  /** 적는 방법의 예. 이름표를 대신하지 않는다. */
+  placeholder?: string;
 };
 
 /** 이름표가 늘 보이는 입력창. 오류는 바로 아래에 적는다. */
@@ -28,6 +30,7 @@ export function AppTextField({
   maxLength,
   rows = 1,
   inputMode,
+  placeholder,
 }: Props) {
   const id = useId();
   const noteId = `${id}-note`;
@@ -38,6 +41,7 @@ export function AppTextField({
     disabled,
     maxLength,
     inputMode,
+    placeholder,
     autoComplete: "off",
     className: styles.input,
     "aria-invalid": error ? true : undefined,

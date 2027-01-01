@@ -7,6 +7,7 @@ import {
   toPublicMeetup,
 } from "@/features/meetup/meetup";
 import { callApi } from "./api";
+import { isId } from "./handler";
 
 export type MeetupResult =
   | { kind: "found"; meetup: PublicMeetup }
@@ -18,7 +19,7 @@ export type MeetupResult =
  * 화면과 미리보기가 함께 부르므로 요청 하나에 한 번만 읽는다.
  */
 export const getPublicMeetup = cache(async (id: string): Promise<MeetupResult> => {
-  if (!/^[1-9]\d{0,17}$/.test(id)) return { kind: "notFound" };
+  if (!isId(id)) return { kind: "notFound" };
   const { status, body } = await callApi("GET", `/api/v1/meetups/${id}`);
   if (status === 404) return { kind: "notFound" };
   if (status !== 200) return { kind: "error" };

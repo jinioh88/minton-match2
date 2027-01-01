@@ -6,6 +6,7 @@ export type Area = { code: string; name: string; sido: string };
 
 /** 내 프로필(명세의 `MyProfile`) 가운데 화면에서 쓰는 것. */
 export type Member = {
+  memberId: number;
   status: "PROFILE_REQUIRED" | "ACTIVE";
   nickname: string | null;
   gender: Gender | null;

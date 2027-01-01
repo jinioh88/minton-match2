@@ -48,6 +48,10 @@
   resize: none;
 }
 
+.input::placeholder {
+  color: var(--color-text-secondary);
+}
+
 .input:disabled {
   color: var(--color-disabled-text);
 }
@@ -66,6 +70,10 @@
 
 .notes:not(:has(span)):has(p:empty) {
   display: none;
+}
+
+.notes span {
+  flex-shrink: 0;
 }
 
 .helper {

@@ -8,6 +8,8 @@ type Props = {
   title?: string;
   /** 있으면 제목 왼쪽에 뒤로 버튼을 보여준다. */
   onBack?: () => void;
+  /** 제목 오른쪽의 버튼. */
+  action?: React.ReactNode;
   /** 아래에 고정된 버튼. */
   footer?: React.ReactNode;
   /** 특정 항목에 붙일 수 없는 오류. 버튼 바로 위에 보여준다. */
@@ -15,7 +17,7 @@ type Props = {
   children: React.ReactNode;
 };
 
-export function PageLayout({ title, onBack, footer, error, children }: Props) {
+export function PageLayout({ title, onBack, action, footer, error, children }: Props) {
   return (
     <>
       {(title || onBack) && (
@@ -28,6 +30,7 @@ export function PageLayout({ title, onBack, footer, error, children }: Props) {
             </button>
           )}
           {title && <h1 className={styles.title}>{title}</h1>}
+          {action && <div className={styles.action}>{action}</div>}
         </header>
       )}
       <main className={styles.main}>

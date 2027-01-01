@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signUp } from "./helpers";
+import { expectPath } from "./helpers";
 import { at, change, dateLabel, newHost } from "./meetups";
 
 const DATE = dateLabel(at(7, 10));
@@ -20,15 +20,12 @@ test("로그인하지 않고 모집 글을 볼 수 있다", async ({ page }) => 
     "D~초심 2명 모집 2자리",
   ]);
   await expect(page.getByText("실내화를 꼭 챙겨 주세요.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "신청하기" })).toHaveAccessibleDescription(
-    "신청은 준비 중이에요",
-  );
+  await expect(page.getByRole("button", { name: "신청은 준비 중이에요" })).toBeVisible();
 });
 
-test("내려받은 내용 어디에도 주최자가 없고, 로그인해도 같다", async ({ page }) => {
+test("비회원이 내려받은 내용 어디에도 주최자가 없다", async ({ page }) => {
   const host = await newHost();
   const id = await host.open();
-  await signUp(page);
   const received: string[] = [];
   page.on("response", async (response) => {
     if (/html|x-component|json/.test(response.headers()["content-type"] ?? "")) {
@@ -36,8 +33,11 @@ test("내려받은 내용 어디에도 주최자가 없고, 로그인해도 같�
     }
   });
   await page.goto(`/m/${id}`);
-  await expect(page.getByRole("button", { name: "신청하기" })).toBeVisible();
-  received.push(await (await page.request.get(`/m/${id}`)).text(), await page.content());
+  await expect(page.getByRole("button", { name: "신청은 준비 중이에요" })).toBeVisible();
+  for (const path of [`/m/${id}`, `/api/meetups/${id}`, "/api/meetups"]) {
+    received.push(await (await page.request.get(path)).text());
+  }
+  received.push(await page.content());
   expect(received.join("")).toContain("은평다목적체육관");
   expect(received.join("")).not.toContain(host.nickname);
   expect(received.join("")).not.toMatch(/nickname|"host"/);
@@ -60,15 +60,15 @@ test("마감되거나 취소된 글은 상태를 설명한다", async ({ page })
   await expect(page.getByText(`${DATE} 22:00~다음 날 01:00`)).toBeVisible();
   await expect(page.getByText("참가비 미입력")).toBeVisible();
   await expect(page.getByText("남긴 말이 없어요")).toBeVisible();
-  await expect(page.getByRole("button", { name: "신청하기" })).toHaveAccessibleDescription(
-    "모집이 끝났어요",
-  );
+  await expect(page.getByRole("button", { name: "모집이 끝났어요" })).toBeVisible();
 
   await page.goto(`/m/${canceled}`);
   await expect(page.getByRole("heading", { name: "취소된 모임이에요" })).toBeVisible();
   await expect(page.getByText("무료")).toBeVisible();
   await expect(page.getByText("남은 자리")).toBeHidden();
   await expect(page.getByText("실내화")).toBeHidden();
+  await page.getByRole("link", { name: "다른 모임 보기" }).click();
+  await expectPath(page, "/");
 });
 
 test("없는 번호와 잘못된 주소는 404로 안내한다", async ({ page }) => {
@@ -76,6 +76,7 @@ test("없는 번호와 잘못된 주소는 404로 안내한다", async ({ page }
     const response = await page.goto(`/m/${id}`);
     expect(response!.status(), id).toBe(404);
     await expect(page.getByRole("heading", { name: "모임을 찾을 수 없어요" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "다른 모임 보기" })).toBeVisible();
   }
 });
 
@@ -133,10 +134,13 @@ test("모집 중인 글만 검색에 나온다", async ({ request, baseURL }) =>
     expect(html, path).not.toContain("noindex");
   }
   const hidden = [closed, canceled, started].map((id) => `/m/${id}`);
-  hidden.push("/login", "/signup/terms", "/signup/profile", "/me", "/me/edit");
+  hidden.push("/meetups/new", "/login", "/signup/terms", "/signup/profile", "/me", "/me/edit");
   for (const path of [...hidden, "/my-meetups", "/chat", "/design-tokens"]) {
     expect(await get(path), path).toContain('<meta name="robots" content="noindex, nofollow"/>');
   }
+
+  // 조건이 붙은 주소는 검색 결과에 따로 나오지 않는다.
+  expect(await get("/?area=11380&mine=1")).toContain(`<link rel="canonical" href="${baseURL}"/>`);
 
   const robots = await get("/robots.txt");
   expect(robots).toContain(`Sitemap: ${baseURL}/sitemap.xml`);

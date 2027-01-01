@@ -62,7 +62,7 @@ export function AppBottomSheet({ open, onClose, title, children, footer }: Props
   );
 }
 
-/** 되돌릴 수 없는 일을 확인받는다. */
+/** 되돌릴 수 없는 일을 확인받는다. 처리하는 동안에는 닫히지 않는다. */
 export function ConfirmSheet({
   open,
   onClose,
@@ -70,6 +70,8 @@ export function ConfirmSheet({
   children,
   confirmLabel,
   onConfirm,
+  loading = false,
+  error,
 }: {
   open: boolean;
   onClose: () => void;
@@ -77,24 +79,34 @@ export function ConfirmSheet({
   children: React.ReactNode;
   confirmLabel: string;
   onConfirm: () => void;
+  loading?: boolean;
+  error?: string | null;
 }) {
+  const close = () => {
+    if (!loading) onClose();
+  };
   return (
     <AppBottomSheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={title}
       footer={
         <>
-          <AppButton kind="secondary" onClick={onClose}>
+          <AppButton kind="secondary" onClick={close}>
             그대로 두기
           </AppButton>
-          <AppButton kind="danger" onClick={onConfirm}>
+          <AppButton kind="danger" loading={loading} onClick={onConfirm}>
             {confirmLabel}
           </AppButton>
         </>
       }
     >
       {children}
+      {error && (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      )}
     </AppBottomSheet>
   );
 }

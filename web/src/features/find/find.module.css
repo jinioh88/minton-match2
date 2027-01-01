@@ -1,0 +1,25 @@
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: var(--space-md);
+}
+
+.details {
+  display: grid;
+  gap: var(--space-xl);
+}
+
+.note {
+  color: var(--color-text-secondary);
+  font: var(--font-body-small);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+
+.more {
+  margin-top: var(--space-md);
+}

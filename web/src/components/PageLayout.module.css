@@ -9,6 +9,10 @@
   font: var(--font-title);
 }
 
+.action {
+  margin-left: auto;
+}
+
 .back {
   display: grid;
   place-items: center;

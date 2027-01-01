@@ -1,4 +1,9 @@
 .chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
   min-width: var(--size-touch);
   min-height: var(--size-touch);
   padding: var(--space-sm) var(--space-lg);
@@ -8,12 +13,33 @@
   color: var(--color-text);
   font: var(--font-body-small);
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .chip[aria-pressed="true"] {
   background: var(--color-brand);
   color: var(--color-text-on-brand);
+}
+
+.chip svg {
+  width: var(--space-lg);
+  height: var(--space-lg);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 화면의 좌우 여백까지 밀리게 한다. 초점 테두리가 잘리지 않도록 위아래를 띄운다. */
+.row {
+  display: flex;
+  gap: var(--space-sm);
+  margin-inline: calc(-1 * var(--space-xl));
+  padding: var(--space-xs) var(--space-xl);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .group {

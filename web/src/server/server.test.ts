@@ -6,6 +6,8 @@ import { GET as kakaoCallback } from "@/app/api/auth/kakao/callback/route";
 import { POST as logout } from "@/app/api/auth/logout/route";
 import { POST as refresh } from "@/app/api/auth/refresh/route";
 import { POST as signup } from "@/app/api/auth/signup/route";
+import { GET as findMeetups, POST as createMeetup } from "@/app/api/meetups/route";
+import { GET as getMeetup } from "@/app/api/meetups/[meetupId]/route";
 import { POST as completeProfile } from "@/app/api/members/me/profile/route";
 
 const SITE = "http://localhost:3000";
@@ -142,6 +144,51 @@ test("시작할 때와 `state`가 다르거나 시작한 적이 없으면 로그
     const response = await kakaoCallback(new NextRequest(url, { headers }));
     expect(response.headers.get("location")).toMatch(/\/login\?error=kakao/);
     expect(response.headers.getSetCookie().join()).not.toContain("access_token");
+  }
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+const get = (path: string, cookie = "") =>
+  new NextRequest(SITE + path, { headers: { host: "localhost:3000", cookie } });
+const sentToken = () =>
+  new Headers(fetchMock.mock.lastCall![1].headers).get("authorization");
+
+test("모집 글은 로그인하지 않았으면 비회원으로, 로그인했으면 회원으로 읽는다", async () => {
+  fetchMock.mockImplementation(async () => reply(200, { items: [], nextCursor: null }));
+
+  await findMeetups(get("/api/meetups"));
+  expect(sentToken()).toBeNull();
+  const response = await findMeetups(get("/api/meetups", "access_token=a; refresh_token=r"));
+  expect(sentToken()).toBe("Bearer a");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+
+  // 접근 토큰만 만료됐으면 비회원으로 보지 않고 브라우저가 갱신하게 한다.
+  fetchMock.mockClear();
+  expect((await findMeetups(get("/api/meetups", "refresh_token=r"))).status).toBe(401);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("동네를 반복해서 보내고 모르는 검색 값은 넘기지 않는다", async () => {
+  fetchMock.mockResolvedValue(reply(200, { items: [], nextCursor: null }));
+  await findMeetups(get("/api/meetups?areaCodes=11380&areaCodes=41281&size=50&cursor=a%2Bb"));
+  expect(String(fetchMock.mock.lastCall![0])).toMatch(
+    /\/api\/v1\/meetups\?areaCodes=11380&areaCodes=41281&cursor=a%2Bb$/,
+  );
+});
+
+test("번호가 아닌 주소는 api로 넘기지 않는다", async () => {
+  for (const meetupId of ["0", "calendar", "../members/me", "1?x=1"]) {
+    const context = { params: Promise.resolve({ meetupId }) };
+    expect((await getMeetup(get("/api/meetups/x"), context)).status).toBe(404);
+  }
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("모임 올리기는 다른 사이트에서 부를 수 없다", async () => {
+  const cookie = "access_token=a";
+  for (const origin of ["https://evil.example", null]) {
+    const response = await createMeetup(post("/api/meetups", { cookie, origin }));
+    expect(response.status).toBe(403);
   }
   expect(fetchMock).not.toHaveBeenCalled();
 });

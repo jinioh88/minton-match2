@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { previewOf } from "@/features/meetup/meetup";
-import { SharedMeetup } from "@/features/meetup/SharedMeetup";
+import { MeetupPage } from "@/features/meetup/MeetupPage";
 import { config } from "@/server/config";
 import { getPublicMeetup } from "@/server/meetup";
 
@@ -31,10 +31,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function SharedMeetupPage({ params }: Props) {
-  const result = await getPublicMeetup((await params).meetupId);
+export default async function Page({ params }: Props) {
+  const { meetupId } = await params;
+  const result = await getPublicMeetup(meetupId);
   if (result.kind === "notFound") notFound();
   // 500으로 답해야 검색 엔진이 글이 없어진 것으로 보지 않는다. 화면은 error.tsx가 그린다.
   if (result.kind === "error") throw new Error("모집 글을 불러오지 못했다");
-  return <SharedMeetup meetup={result.meetup} />;
+  return <MeetupPage id={meetupId} meetup={result.meetup} />;
 }

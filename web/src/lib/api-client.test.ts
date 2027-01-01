@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ApiError, logout, onLoggedOut, request } from "./api-client";
+import { ApiError, logout, onLoggedOut, request, requestAsViewer } from "./api-client";
 
 const fetchMock = vi.fn<(path: string, init: RequestInit) => Promise<Response>>();
 const loggedOut = vi.fn();
@@ -86,5 +86,19 @@ test("이미 끝난 로그인은 로그아웃된 것으로 본다", async () => 
   expiredServer(() => reply(401, { code: "REFRESH_TOKEN_INVALID", message: "" }));
 
   await logout();
+  expect(loggedOut).toHaveBeenCalled();
+});
+
+test("누구나 보는 내용은 로그인이 끝났으면 비회원으로 다시 읽는다", async () => {
+  let loggedIn = true;
+  fetchMock.mockImplementation(async (path) => {
+    if (path.endsWith("/refresh")) {
+      loggedIn = false;
+      return reply(401, { code: "REFRESH_TOKEN_INVALID", message: "" });
+    }
+    return loggedIn ? reply(401, { code: "UNAUTHORIZED", message: "" }) : reply(200, { path });
+  });
+
+  expect(await requestAsViewer("/a")).toEqual({ path: "/a" });
   expect(loggedOut).toHaveBeenCalled();
 });

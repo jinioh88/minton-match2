@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { AppButton } from "./AppButton";
 import { AppChip } from "./AppChip";
+import { AppPickField } from "./AppPickField";
+import { AppStepper } from "./AppStepper";
 import { AppTextField } from "./AppTextField";
 import { ToastProvider, ToastSlot, useToast } from "./AppToast";
 
@@ -81,4 +83,25 @@ test("토스트는 잠깐 보였다가 사라지고 화면 낭독기에 읽힌�
   act(() => vi.advanceTimersByTime(4000));
   expect(screen.queryByText("저장했어요")).toBeNull();
   vi.useRealTimers();
+});
+
+test("인원은 최소와 최대에서 멈춘다", () => {
+  const onChange = vi.fn();
+  const props = { label: "C 급수", min: 0, max: 2, onChange };
+  const { rerender } = render(<AppStepper {...props} value={0} />);
+  fireEvent.click(screen.getByRole("button", { name: "C 급수 줄이기" }));
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "C 급수 늘리기" }));
+  expect(onChange).toHaveBeenLastCalledWith(1);
+  rerender(<AppStepper {...props} value={2} />);
+  onChange.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "C 급수 늘리기" }));
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test("고르는 칸은 이름표와 고른 값으로 읽힌다", () => {
+  const { rerender } = render(<AppPickField label="시작" value={null} onClick={() => {}} />);
+  expect(screen.getByRole("button", { name: "시작 고르기" })).toBeVisible();
+  rerender(<AppPickField label="시작" value="14:00" onClick={() => {}} />);
+  expect(screen.getByRole("button", { name: "시작 14:00" })).toBeVisible();
 });

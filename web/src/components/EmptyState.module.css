@@ -1,0 +1,19 @@
+.empty {
+  display: grid;
+  gap: var(--space-sm);
+  padding-top: var(--space-lg);
+}
+
+.title {
+  font: var(--font-display);
+}
+
+.message {
+  color: var(--color-text-secondary);
+}
+
+.actions {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}

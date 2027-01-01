@@ -1,8 +1,18 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { periodLabel } from "@/lib/korea-time";
 import { getPublicMeetup, listOpenMeetupIds } from "@/server/meetup";
 import { GradeLine } from "./GradeLine";
-import { type MeetupResponse, periodLabel, previewOf, toPublicMeetup } from "./meetup";
+import {
+  blockedReason,
+  type MeetupResponse,
+  previewOf,
+  slotNote,
+  toCard,
+  toMemberMeetup,
+  toPublicMeetup,
+} from "./meetup";
+import { MeetupCard } from "./MeetupCard";
 import { SlotRow } from "./SlotRow";
 
 const RESPONSE: MeetupResponse = {
@@ -124,4 +134,76 @@ test("공유 페이지는 토큰 없이 읽고 잘못된 번호는 보내지 않
     expect((await getPublicMeetup(id)).kind).toBe("notFound");
   }
   expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+const MEMBER: MeetupResponse = {
+  ...RESPONSE,
+  meetupId: 7,
+  beginnerSeatsLeft: 0,
+  forMe: true,
+  host: { nickname: "주최자" },
+  myEligibility: { applicable: true },
+  slots: [
+    { ...RESPONSE.slots[0], forMe: false, myLevelInRange: false },
+    { ...RESPONSE.slots[1], forMe: true, myLevelInRange: true },
+  ],
+};
+
+test("카드는 하나의 링크로 읽히고 태그는 내 자리가 우선이다", () => {
+  const { rerender } = render(<MeetupCard card={toCard(MEMBER)} href="/m/7" />);
+  expect(screen.getByRole("link")).toHaveAttribute("href", "/m/7");
+  expect(screen.getByRole("link")).toHaveAccessibleName(
+    /14:00~17:00.*내 급수 자리.*어울림누리.*B 1명, C 3명, 빈자리 2개.*B~C 2자리 · 초심 마감/,
+  );
+
+  const beginner = { ...MEMBER, beginnerSeatsLeft: 1 };
+  rerender(<MeetupCard card={toCard(beginner)} />);
+  expect(screen.queryByText("초보 환영")).toBeNull();
+  rerender(<MeetupCard card={toCard({ ...beginner, forMe: null })} />);
+  expect(screen.getByText("초보 환영")).toBeVisible();
+  rerender(<MeetupCard card={toCard({ ...MEMBER, forMe: null })} />);
+  expect(screen.queryByText("초보 환영")).toBeNull();
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+test("노란색은 내가 갈 수 있는 자리에만 나온다", () => {
+  const meetup = toMemberMeetup(MEMBER);
+  const { container } = render(
+    <>
+      <GradeLine composition={meetup.composition} slots={meetup.slots} />
+      <ul>
+        {meetup.slots.map((slot) => (
+          <SlotRow key={slot.label} slot={slot} />
+        ))}
+      </ul>
+    </>,
+  );
+  expect(container.querySelectorAll("[class*=myVacancy]")).toHaveLength(2);
+  expect(container.querySelectorAll("[class*=mySlot]")).toHaveLength(1);
+  expect(screen.getAllByText("내 급수")).toHaveLength(1);
+});
+
+test.each([
+  ["HOST", "내가 연 모임이에요", null],
+  ["NO_SLOT_FOR_MY_LEVEL", "C 급수는 모집하지 않아요", null],
+  ["GENDER_NOT_MATCHED", "여성만 신청할 수 있어요", "성별 조건이 맞지 않아요"],
+  ["SLOT_FULL", "B~C 자리가 모두 찼어요", "자리가 찼어요"],
+  ["NEW_REASON", "지금은 신청할 수 없어요", null],
+])("신청할 수 없는 이유 %s", (reason, label, note) => {
+  const [, slot] = MEMBER.slots;
+  const meetup = toMemberMeetup({
+    ...MEMBER,
+    genderCondition: "FEMALE_ONLY",
+    slots: [{ ...slot, forMe: false, seatsLeft: reason === "SLOT_FULL" ? 0 : 2 }],
+    myEligibility: { applicable: false, reason },
+  });
+  expect(blockedReason(meetup, "C")).toBe(label);
+  expect(slotNote(meetup, meetup.slots[0])).toBe(note);
+});
+
+test("신청할 수 있는지 오지 않으면 신청할 수 없는 것으로 본다", () => {
+  expect(blockedReason(toMemberMeetup(MEMBER), "C")).toBeNull();
+  expect(blockedReason(toMemberMeetup({ ...MEMBER, myEligibility: undefined }), "C")).toBe(
+    "지금은 신청할 수 없어요",
+  );
 });

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { ApiError, errorMessage, onLoggedOut, request } from "@/lib/api-client";
+import { clearDraftsWithOtherTabs } from "@/lib/drafts";
 import type { Member, Profile } from "@/features/profile/profile";
 import { rememberProvider } from "./last-provider";
 
@@ -24,6 +25,21 @@ export function useSession(): Value {
   const value = useContext(SessionContext);
   if (!value) throw new Error("SessionProvider 안에서만 쓸 수 있다");
   return value;
+}
+
+/** 누가 보고 있는지. 이 값이 바뀌면 앞사람에게 보인 내용을 쓰지 않는다. 아직 모르면 `null`이다. */
+export function viewerOf(session: Session): string | null {
+  switch (session.status) {
+    case "loading":
+      return null;
+    case "member": {
+      // 급수나 성별을 바꾸면 갈 수 있는 자리가 달라진다.
+      const { memberId, skillLevel, gender } = session.profile;
+      return `${memberId}:${skillLevel}:${gender}`;
+    }
+    default:
+      return session.status;
+  }
 }
 
 const toSession = (member: Member): Session =>
@@ -61,10 +77,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       if (document.visibilityState === "visible") void reload();
     };
     document.addEventListener("visibilitychange", onVisible);
+    const stopClearing = clearDraftsWithOtherTabs();
     const stop = onLoggedOut(() => setSession({ status: "guest" }));
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       stop();
+      stopClearing();
     };
   }, [reload]);
 

@@ -11,6 +11,7 @@ import {
 } from "./profile";
 
 const profile: Profile = {
+  memberId: 1,
   status: "ACTIVE",
   nickname: "셔틀콕",
   gender: "FEMALE",

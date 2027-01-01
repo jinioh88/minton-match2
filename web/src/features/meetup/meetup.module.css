@@ -28,6 +28,12 @@
   font: var(--font-button);
 }
 
+.myVacancy {
+  border-color: var(--color-text);
+  background: var(--color-highlight);
+  color: var(--color-text);
+}
+
 .slots {
   display: grid;
   gap: var(--space-sm);
@@ -42,6 +48,40 @@
   padding: var(--space-md);
   border-radius: var(--radius-md);
   background: var(--color-surface);
+}
+
+.mySlot {
+  background: var(--color-highlight-subtle);
+}
+
+.seats {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.slotNote {
+  flex-basis: 100%;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-sm);
 }
 
 .stack {

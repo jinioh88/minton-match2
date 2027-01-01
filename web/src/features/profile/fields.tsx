@@ -5,7 +5,7 @@ import { AppTextField } from "@/components/AppTextField";
 import { GradeBadge } from "@/components/GradeBadge";
 import { LoadError } from "@/components/PageLayout";
 import { Loading } from "@/components/Spinner";
-import { type Gender, GENDERS, gradeOf, MAX_AREAS, MAX_NICKNAME, type SkillLevel } from "./profile";
+import { type Area, type Gender, GENDERS, gradeOf, MAX_AREAS, MAX_NICKNAME, type SkillLevel } from "./profile";
 import styles from "./profile.module.css";
 import type { NicknameState } from "./use-nickname";
 import { useReference } from "./use-reference";
@@ -98,6 +98,36 @@ export function LevelPicker({
 
 export type AreaGroup = { sido: string; areas: { code: string; name: string }[] };
 
+/** 고를 수 있는 동네를 시별로 나눠 보여준다. */
+export function AreaChips({
+  selected,
+  onToggle,
+}: {
+  selected: string[];
+  onToggle: (area: Area) => void;
+}) {
+  const { data, error, retry } = useReference<AreaGroup[]>("/api/areas");
+  if (error) return <LoadError message={error} onRetry={retry} />;
+  if (!data) return <Loading />;
+  return (
+    <div className={styles.fields}>
+      {data.map(({ sido, areas }) => (
+        <ChipGroup key={sido} label={sido}>
+          {areas.map(({ code, name }) => (
+            <AppChip
+              key={code}
+              selected={selected.includes(code)}
+              onClick={() => onToggle({ code, name, sido })}
+            >
+              {name}
+            </AppChip>
+          ))}
+        </ChipGroup>
+      ))}
+    </div>
+  );
+}
+
 /** 동네를 세 곳까지 고른다. */
 export function AreaPicker({
   selected,
@@ -106,10 +136,6 @@ export function AreaPicker({
   selected: string[];
   onChange: (codes: string[]) => void;
 }) {
-  const { data, error, retry } = useReference<AreaGroup[]>("/api/areas");
-  if (error) return <LoadError message={error} onRetry={retry} />;
-  if (!data) return <Loading />;
-
   const full = selected.length >= MAX_AREAS;
   const toggle = (code: string) => {
     if (selected.includes(code)) onChange(selected.filter((item) => item !== code));
@@ -122,15 +148,7 @@ export function AreaPicker({
           ? `${MAX_AREAS}곳을 모두 골랐어요. 바꾸려면 고른 동네를 눌러 빼 주세요.`
           : `${MAX_AREAS}곳까지 고를 수 있어요. (${selected.length}/${MAX_AREAS})`}
       </p>
-      {data.map(({ sido, areas }) => (
-        <ChipGroup key={sido} label={sido}>
-          {areas.map(({ code, name }) => (
-            <AppChip key={code} selected={selected.includes(code)} onClick={() => toggle(code)}>
-              {name}
-            </AppChip>
-          ))}
-        </ChipGroup>
-      ))}
+      <AreaChips selected={selected} onToggle={({ code }) => toggle(code)} />
     </div>
   );
 }

@@ -40,3 +40,9 @@
   display: flex;
   gap: var(--space-sm);
 }
+
+.error {
+  margin-top: var(--space-sm);
+  color: var(--color-danger);
+  font: var(--font-body-small);
+}

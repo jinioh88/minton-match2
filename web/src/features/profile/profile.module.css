@@ -23,45 +23,25 @@
   font: var(--font-body-small);
 }
 
-.progress {
-  display: block;
-  height: var(--space-xs);
-  margin-bottom: var(--space-xl);
-  border-radius: var(--radius-full);
-  background: var(--color-divider);
-  overflow: hidden;
-}
-
-.progress span {
-  display: block;
-  height: 100%;
-  background: var(--color-brand-strong);
-}
-
 .levels {
   display: grid;
   gap: var(--space-sm);
 }
 
-.level,
-.pick {
+.level {
   display: flex;
   align-items: center;
   gap: var(--space-md);
   width: 100%;
   min-height: var(--size-button);
   padding: var(--space-md);
-  border: 1px solid var(--color-control);
+  border: 2px solid var(--color-divider);
   border-radius: var(--radius-md);
   background: var(--color-background);
   color: var(--color-text);
   font: var(--font-body);
   text-align: left;
   cursor: pointer;
-}
-
-.level {
-  border: 2px solid var(--color-divider);
 }
 
 .level[aria-pressed="true"] {
@@ -72,21 +52,6 @@
 .levelName {
   display: block;
   font: var(--font-section);
-}
-
-.pickLabel {
-  margin-bottom: var(--space-sm);
-  font: var(--font-section);
-}
-
-.pickValue {
-  flex: 1;
-}
-
-.pickAction {
-  flex: none;
-  color: var(--color-brand-strong);
-  font: var(--font-body-small);
 }
 
 .optional {

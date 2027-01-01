@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { AppBottomSheet, ConfirmSheet } from "@/components/AppBottomSheet";
 import { AppButton } from "@/components/AppButton";
 import { AppCheckbox } from "@/components/AppCheckbox";
+import { AppPickField } from "@/components/AppPickField";
 import { AppTextField } from "@/components/AppTextField";
 import { useToast } from "@/components/AppToast";
 import { GradeBadge } from "@/components/GradeBadge";
@@ -188,13 +189,13 @@ function EditForm({ profile }: { profile: Profile }) {
     >
       <div className={styles.form}>
         <NicknameField nickname={nickname} onChange={edit(nickname.change)} />
-        <PickRow
+        <AppPickField
           label="급수 (자가 신고)"
           value={levelLabel(level)}
           leading={<GradeBadge grade={gradeOf(level)} />}
           onClick={() => setSheet("level")}
         />
-        <PickRow
+        <AppPickField
           label="선호 동네"
           value={areas.map((code) => names.get(code) ?? code).join(", ")}
           onClick={() => {
@@ -283,41 +284,6 @@ function EditForm({ profile }: { profile: Profile }) {
         <p>고친 내용이 사라져요.</p>
       </ConfirmSheet>
     </PageLayout>
-  );
-}
-
-function PickRow({
-  label,
-  value,
-  leading,
-  onClick,
-}: {
-  label: string;
-  value: string;
-  leading?: React.ReactNode;
-  onClick: () => void;
-}) {
-  const id = useId();
-  return (
-    <div>
-      <p id={`${id}-label`} className={styles.pickLabel}>
-        {label}
-      </p>
-      <button
-        type="button"
-        className={styles.pick}
-        aria-labelledby={`${id}-label ${id}-value ${id}-action`}
-        onClick={onClick}
-      >
-        {leading && <span aria-hidden>{leading}</span>}
-        <span id={`${id}-value`} className={styles.pickValue}>
-          {value}
-        </span>
-        <span id={`${id}-action`} className={styles.pickAction}>
-          바꾸기
-        </span>
-      </button>
-    </div>
   );
 }
 

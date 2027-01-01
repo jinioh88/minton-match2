@@ -1,0 +1,29 @@
+.stepper {
+  display: inline-flex;
+  align-items: center;
+}
+
+.button {
+  width: var(--size-touch);
+  height: var(--size-touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: var(--font-card-title);
+  cursor: pointer;
+}
+
+.button[aria-disabled] {
+  background: var(--color-disabled);
+  color: var(--color-disabled-text);
+  cursor: default;
+}
+
+.value {
+  position: relative;
+  min-width: var(--size-button);
+  font: var(--font-button);
+  text-align: center;
+}
