@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
-import { agreeToTerms, expectPath, fillProfile, loginWithKakao, newMember, signUp } from "./helpers";
+import { agreeToTerms, expectPath, fillProfile, logIn, loginWithKakao, newMember, signUp } from "./helpers";
 import { at, change, dateLabel, newHost } from "./meetups";
 
 const sheet = (page: Page) => page.getByRole("dialog");
@@ -166,6 +166,35 @@ test("새로 고치거나 로그인이 풀려도 적던 내용이 남고, 다른
   await loginWithKakao(page, other.id);
   await expect(button(page, "시작 고르기")).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain(place);
+});
+
+test("모임 열기로 돌아오지 않고 다른 화면으로 가면 적던 내용을 지운다", async ({
+  page,
+  context,
+}) => {
+  const place = newPlace();
+  const host = await newHost();
+  const saved = () => page.evaluate(() => JSON.stringify(sessionStorage));
+  const write = async () => {
+    await expect(page.getByLabel("체육관과 코트")).toHaveValue("");
+    await page.getByLabel("체육관과 코트").fill(place);
+    await expect.poll(saved).toContain(place);
+  };
+  await logIn(page, host.id, "/meetups/new");
+  await write();
+  await context.clearCookies();
+  await page.reload();
+  await page.getByRole("link", { name: "가입하고 시작하기" }).click();
+  await expect(page.getByRole("link", { name: "카카오 로그인" })).toBeVisible();
+  expect(await saved()).toContain(place);
+  await page.goto("/");
+  await expect.poll(saved).not.toContain(place);
+
+  // 로그인한 채로 주소를 바꿔 나가도 같다.
+  await logIn(page, host.id, "/meetups/new");
+  await write();
+  await page.goto("/my-meetups");
+  await expect.poll(saved).not.toContain(place);
 });
 
 test("답을 받지 못하고 다시 눌러도 글은 하나이고, 같은 글이 있으면 그 글로 간다", async ({

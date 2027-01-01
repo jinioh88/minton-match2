@@ -57,6 +57,7 @@ import { MeetupCalendar } from "./MeetupCalendar";
 import { MeetupCard } from "./MeetupCard";
 import { SlotEditor } from "./SlotEditor";
 
+const PATH = "/meetups/new";
 const DRAFT = "meetup";
 const STEPS = 3;
 const TYPE_NOTES: Record<MeetupType, string> = {
@@ -74,7 +75,7 @@ const SCHEDULE_CODES = [
 /** 모임 열기(A08). 일시와 장소, 급수와 인원, 비용과 조건의 세 단계다. */
 export function MeetupFormPage() {
   return (
-    <MemberGate title="모임 열기" from="/meetups/new">
+    <MemberGate title="모임 열기" from={PATH}>
       {/* 다른 회원으로 바뀌면 앞사람이 적던 내용을 버리고 새로 시작한다. */}
       {(profile) => <MeetupForm key={profile.memberId} me={profile} />}
     </MemberGate>
@@ -103,7 +104,7 @@ function MeetupForm({ me }: { me: Profile }) {
   useEffect(() => {
     if (finished.current) return;
     if (isEmpty(draft)) clearDraft(DRAFT);
-    else saveDraft(DRAFT, me.memberId, draft);
+    else saveDraft(DRAFT, me.memberId, draft, [PATH]);
   }, [draft, me.memberId]);
 
   useEffect(() => {

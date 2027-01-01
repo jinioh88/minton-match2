@@ -5,12 +5,12 @@
 const PREFIX = "draft:";
 const CHANNEL = "logout";
 
-/** `stay`가 있으면 그 화면과 로그인, 가입 밖으로 나갈 때 지운다. */
-type Saved<T> = { memberId: number; value: T; stay?: string[] };
+/** `stay`는 이어서 적을 수 있는 화면. 그 화면과 로그인, 가입 밖으로 나가면 지운다. */
+type Saved<T> = { memberId: number; value: T; stay: string[] };
 
 const storage = () => (typeof window === "undefined" ? undefined : window.sessionStorage);
 
-export function saveDraft<T>(name: string, memberId: number, value: T, stay?: string[]): void {
+export function saveDraft<T>(name: string, memberId: number, value: T, stay: string[]): void {
   try {
     storage()?.setItem(PREFIX + name, JSON.stringify({ memberId, value, stay } satisfies Saved<T>));
   } catch {
@@ -44,7 +44,7 @@ export function clearLeftDrafts(pathname: string): void {
     for (const key of Object.keys(storage() ?? {})) {
       if (!key.startsWith(PREFIX)) continue;
       const saved = JSON.parse(storage()?.getItem(key) ?? "null") as Saved<unknown> | null;
-      if (saved?.stay && !saved.stay.includes(pathname)) storage()?.removeItem(key);
+      if (!saved?.stay?.includes(pathname)) storage()?.removeItem(key);
     }
   } catch {
     // 깨진 값은 읽을 때 지운다.
