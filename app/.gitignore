@@ -1,6 +1,10 @@
 # 로컬 설정
 /config/local.json
 
+# Firebase 설정 파일
+google-services.json
+GoogleService-Info.plist
+
 # Miscellaneous
 *.class
 *.log

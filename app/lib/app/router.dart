@@ -13,10 +13,13 @@ import '../features/meetup/applicant_page.dart';
 import '../features/meetup/apply_page.dart';
 import '../features/meetup/manage_page.dart';
 import '../features/meetup/meetup_detail_page.dart';
+import '../features/meetup/meetup_edit_page.dart';
 import '../features/meetup/meetup_form_page.dart';
 import '../features/my_meetups/my_meetups_page.dart';
 import '../features/profile/profile_edit_page.dart';
 import '../features/profile/profile_setup_page.dart';
+import '../features/push/push_guide_page.dart';
+import '../features/push/push_open_page.dart';
 import 'home_shell.dart';
 import 'routes.dart';
 
@@ -48,6 +51,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => const MeetupFormPage(),
                   ),
                   GoRoute(
+                    path: 'push-guide',
+                    parentNavigatorKey: root,
+                    builder: (context, state) => PushGuidePage(
+                      reason: PushGuideReason.parse(
+                        state.uri.queryParameters['reason'],
+                      ),
+                    ),
+                  ),
+                  GoRoute(
                     path: 'meetups/:id',
                     parentNavigatorKey: root,
                     builder: (context, state) => MeetupDetailPage(
@@ -71,6 +83,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                         ),
                         routes: [
                           GoRoute(
+                            path: 'edit',
+                            parentNavigatorKey: root,
+                            builder: (context, state) =>
+                                MeetupEditPage(id: _id(state, 'id')),
+                          ),
+                          GoRoute(
                             path: 'applicants/:applicationId',
                             parentNavigatorKey: root,
                             builder: (context, state) => ApplicantPage(
@@ -91,6 +109,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: AppRoutes.myMeetups,
                 builder: (context, state) => const MyMeetupsPage(),
+                routes: [
+                  GoRoute(
+                    path: 'push-open',
+                    parentNavigatorKey: root,
+                    builder: (context, state) => PushOpenPage(
+                      member: int.tryParse(
+                        state.uri.queryParameters['member'] ?? '',
+                      ),
+                      to: AppRoutes.readFrom(state.uri, 'to'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -134,6 +164,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.profileEdit,
         builder: (context, state) => const ProfileEditPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.myMeetupsOver,
+        builder: (context, state) => const MyMeetupsPage(),
       ),
     ],
   );

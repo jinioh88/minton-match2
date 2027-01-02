@@ -152,11 +152,7 @@ class Meetup {
         for (final slot in _maps(json['slots'])) MeetupSlot.fromJson(slot),
       ],
       composition: [
-        for (final item in _maps(json['composition']))
-          (
-            grade: GradeApi.parse(item['skillLevel'] as String),
-            count: item['count'] as int,
-          ),
+        for (final item in _maps(json['composition'])) _gradeCount(item),
       ],
       beginnerSeatsLeft: json['beginnerSeatsLeft'] as int,
       gender: GenderCondition.values.firstWhere(
@@ -210,6 +206,9 @@ class MeetupDetail {
     this.participation,
     this.pendingCount,
     this.conflict,
+    this.changes,
+    this.version = 0,
+    this.reserved = const [],
   });
 
   factory MeetupDetail.fromJson(Map<String, dynamic> json) {
@@ -239,6 +238,12 @@ class MeetupDetail {
       conflict: ScheduleConflict.fromJson(
         json['scheduleConflict'] as Map<String, dynamic>?,
       ),
+      changes: MeetupChanges.fromJson(application),
+      version: json['version'] as int? ?? 0,
+      reserved: [
+        for (final item in _maps(json['reservedMembers'] ?? const <Object>[]))
+          _gradeCount(item),
+      ],
     );
   }
 
@@ -257,6 +262,15 @@ class MeetupDetail {
   /// 확인할 신청 수. 주최자에게만 온다.
   final int? pendingCount;
   final ScheduleConflict? conflict;
+
+  /// 내가 신청한 뒤 바뀐 것.
+  final MeetupChanges? changes;
+
+  /// 글을 고칠 때마다 오르는 수. 고칠 때 함께 보낸다.
+  final int version;
+
+  /// 주최자가 이미 확보한 인원. 주최자에게만 온다.
+  final List<GradeCount> reserved;
 
   /// 마감되거나 취소된 글은 이유가 [IneligibleReason.host]가 아닐 수 있다.
   bool get hosting => pendingCount != null || reason == IneligibleReason.host;
@@ -282,6 +296,11 @@ String feeLabel(int? won) => switch (won) {
 
 String _withCommas(int value) =>
     '$value'.replaceAllMapped(RegExp(r'(?<=\d)(?=(\d{3})+$)'), (_) => ',');
+
+GradeCount _gradeCount(Map<String, dynamic> json) => (
+  grade: GradeApi.parse(json['skillLevel'] as String),
+  count: json['count'] as int,
+);
 
 Iterable<Map<String, dynamic>> _maps(Object? list) =>
     (list! as List).cast<Map<String, dynamic>>();

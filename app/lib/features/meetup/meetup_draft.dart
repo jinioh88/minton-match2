@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:minton_design_tokens/tokens.dart';
 
@@ -23,10 +25,60 @@ const _defaultLength = 3 * 60;
 /// 버릴 때는 `ref.invalidate`한다.
 final meetupDraftProvider = Provider<MeetupDraft>((ref) => MeetupDraft());
 
+/// 고치고 있는 글. 로그인이 풀려도 같은 회원이 돌아오면 이어서 고친다.
+/// 나가거나 저장한 것은 [MeetupDraft.closed]로 표시해 다시 쓰지 않는다.
+final meetupEditProvider = NotifierProvider<MeetupEdit, MeetupDraft?>(
+  MeetupEdit.new,
+);
+
+class MeetupEdit extends Notifier<MeetupDraft?> {
+  @override
+  MeetupDraft? build() => null;
+
+  void start(MeetupDetail detail, {required int memberId}) =>
+      state = MeetupDraft.edit(detail, memberId: memberId);
+
+  void clear() => state = null;
+}
+
+/// 고치기 시작할 때의 글. 바뀐 것을 가려낼 때 견준다.
+class MeetupOriginal {
+  MeetupOriginal(this.detail, {required this.memberId});
+
+  final MeetupDetail detail;
+
+  /// 고치는 회원. 다른 회원에게는 이 내용을 보여주지 않는다.
+  final int memberId;
+
+  late final Map<String, dynamic> _content;
+
+  int get id => detail.meetup.id!;
+  int get version => detail.version;
+  int get applicants => detail.pendingCount ?? 0;
+  int get participants => detail.meetup.slots.fold(
+    0,
+    (sum, slot) => sum + slot.capacity - slot.seatsLeft,
+  );
+}
+
 class SlotDraft {
+  SlotDraft();
+
+  SlotDraft.of(MeetupSlot slot)
+    : id = slot.id,
+      high = slot.high,
+      low = slot.low,
+      capacity = slot.capacity,
+      taken = slot.capacity - slot.seatsLeft;
+
+  /// 이미 올린 구간의 번호. 새로 더한 구간이면 `null`이다.
+  int? id;
   Grade? high;
   Grade? low;
   int capacity = 1;
+
+  /// 이미 승인한 사람 수. 이보다 줄이거나 지울 수 없다.
+  int taken = 0;
 
   bool get complete => high != null && low != null;
   bool get reversed => complete && high!.order < low!.order;
@@ -40,6 +92,38 @@ class SlotDraft {
 
 /// 화면에서 바로 고치는 값.
 class MeetupDraft {
+  MeetupDraft();
+
+  /// 올린 글을 고친다.
+  MeetupDraft.edit(MeetupDetail detail, {required int memberId}) {
+    final meetup = detail.meetup;
+    type = meetup.type;
+    day = dayOf(meetup.start);
+    start = meetup.start.difference(day!).inMinutes;
+    end = meetup.end.difference(day!).inMinutes;
+    area = meetup.area;
+    place = meetup.placeName;
+    slots = [for (final slot in meetup.slots) SlotDraft.of(slot)];
+    for (final item in detail.reserved) {
+      reserved[item.grade] = item.count;
+    }
+    gender = meetup.gender;
+    matchTypes.addAll(meetup.matchTypes);
+    free = meetup.feeWon == 0;
+    fee = switch (meetup.feeWon) {
+      null || 0 => '',
+      final won => '$won',
+    };
+    description = detail.description ?? '';
+    original = MeetupOriginal(detail, memberId: memberId).._content = _content;
+  }
+
+  /// 올린 글을 고치는 중이면 그 글이다.
+  MeetupOriginal? original;
+
+  /// 저장했거나 그만두었다. 나가는 동안 화면이 비지 않도록 내용은 남겨 둔다.
+  bool closed = false;
+
   int step = 0;
   MeetupType type = MeetupType.personal;
   DateTime? day;
@@ -109,9 +193,13 @@ class MeetupDraft {
     }
   }
 
+  /// 고치는 글이면 모임의 길이를 그대로 둔다.
   void pickStart(int minute) {
+    final length = original != null && start != null && end != null
+        ? end! - start!
+        : _defaultLength;
     start = minute;
-    end = minute + _defaultLength;
+    end = minute + length;
   }
 
   /// 급수를 덜 골랐거나 잘못 골랐으면 이유. 아직 고르는 중인 것은 [strict]일 때만 알린다.
@@ -183,22 +271,78 @@ class MeetupDraft {
       if (value > 0) (grade: key, count: value),
   ];
 
+  /// 견줄 수 있게 모든 항목을 담은 내용. 아직 다 고르지 않았어도 만들 수 있다.
+  Map<String, dynamic> get _content => {
+    'type': type.apiName,
+    'startAt': day == null || start == null ? null : apiInstant(_at(start!)),
+    'endAt': day == null || end == null ? null : apiInstant(_at(end!)),
+    'areaCode': area?.code,
+    'placeName': place.trim(),
+    'slots': [
+      for (final slot in slots)
+        {
+          'slotId': ?slot.id,
+          'minSkillLevel': slot.low?.apiName,
+          'maxSkillLevel': slot.high?.apiName,
+          'capacity': slot.capacity,
+        },
+    ],
+    'reservedMembers': [
+      for (final grade in Grade.values)
+        if (reserved[grade] case final count? when count > 0)
+          {'skillLevel': grade.apiName, 'count': count},
+    ],
+    'genderCondition': gender.apiName,
+    'matchTypes': [
+      for (final type in MatchType.values)
+        if (matchTypes.contains(type)) type.apiName,
+    ],
+    'feeWon': feeWon,
+    'description': description.trim().isEmpty ? null : description.trim(),
+  };
+
+  /// 서버에 보낼 항목. 답을 놓친 적이 있으면 지금 서버의 글이 처음 읽은 글과 다를 수 있어
+  /// 바꾼 것이 없어 보여도 모두 보낸다. 다르면 서버가 판이 어긋났다고 알려 준다.
+  Map<String, dynamic> get update => unconfirmed == null ? changes : _content;
+
+  /// 고치기 시작할 때와 달라진 항목. 비운 참가비와 한마디는 `null`로 담아야 지워진다.
+  Map<String, dynamic> get changes {
+    final before = original!._content;
+    return {
+      for (final MapEntry(:key, :value) in _content.entries)
+        if (jsonEncode(value) != jsonEncode(before[key])) key: value,
+    };
+  }
+
   /// 올린 뒤에 보일 카드. 주최자의 급수가 모인 사람에 들어간다.
   Meetup preview({required Area area, required Grade myGrade}) {
     final counts = {for (final item in _reserved) item.grade: item.count};
-    counts[myGrade] = (counts[myGrade] ?? 0) + 1;
+    void add(Grade grade, int count) =>
+        counts[grade] = (counts[grade] ?? 0) + count;
+    if (original case final original?) {
+      // 지금 모인 사람에서 확보한 인원만 새로 적은 수로 바꾼다.
+      for (final item in original.detail.meetup.composition) {
+        add(item.grade, item.count);
+      }
+      for (final item in original.detail.reserved) {
+        add(item.grade, -item.count);
+      }
+      counts.removeWhere((_, count) => count <= 0);
+    } else {
+      add(myGrade, 1);
+    }
     final slotViews = [
       for (final slot in slots)
         MeetupSlot(
           high: slot.high!,
           low: slot.low!,
           capacity: slot.capacity,
-          seatsLeft: slot.capacity,
+          seatsLeft: slot.capacity - slot.taken,
         ),
     ]..sort((a, b) => b.high.order - a.high.order);
     return Meetup(
       type: type,
-      status: MeetupStatus.open,
+      status: original?.detail.meetup.status ?? MeetupStatus.open,
       start: _at(start!),
       end: _at(end!),
       area: area,

@@ -59,6 +59,7 @@ Future<bool> showConfirmSheet(
   required String message,
   required String confirmLabel,
   String cancelLabel = '그대로 두기',
+  AppButtonKind confirmKind = AppButtonKind.danger,
 }) async {
   final confirmed = await showAppBottomSheet<bool>(
     context,
@@ -77,7 +78,7 @@ Future<bool> showConfirmSheet(
         Expanded(
           child: AppButton(
             label: confirmLabel,
-            kind: AppButtonKind.danger,
+            kind: confirmKind,
             onPressed: () => Navigator.pop(context, true),
           ),
         ),

@@ -72,7 +72,7 @@ void main() {
     final detail = MeetupDetail.fromJson(
       detailJson({
         'myApplication': applicationJson('APPROVED'),
-        'myParticipation': participationJson('REMOVED_BY_HOST'),
+        'myParticipation': participationJson('SOMETHING_NEW'),
         'myEligibility': {'applicable': false, 'reason': 'ALREADY_APPLIED'},
         'scheduleConflict': {'kind': 'SOMETHING'},
       }),

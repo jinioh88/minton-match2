@@ -6,12 +6,16 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.title,
     required this.message,
+    this.note,
     this.actions = const [],
     super.key,
   });
 
   final String title;
   final String message;
+
+  /// 아래에 따로 적는 설명.
+  final String? note;
   final List<Widget> actions;
 
   @override
@@ -25,6 +29,10 @@ class EmptyState extends StatelessWidget {
         message,
         style: AppText.body.copyWith(color: AppColors.textSecondary),
       ),
+      if (note case final note?) ...[
+        const SizedBox(height: AppSpace.sm),
+        Text(note, style: AppText.body),
+      ],
       const SizedBox(height: AppSpace.xl),
       for (final action in actions) ...[
         action,

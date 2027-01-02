@@ -79,20 +79,31 @@ class SlotEditor extends StatelessWidget {
             AppStepper(
               label: '${index + 1}번째 구간 인원',
               value: slot.capacity,
-              min: 1,
+              min: slot.taken > 1 ? slot.taken : 1,
               max: maxSlotCapacity,
               onChanged: (value) {
                 slot.capacity = value;
                 onChanged();
               },
             ),
-            if (onRemove case final onRemove?)
-              Semantics(
-                label: '${index + 1}번째 구간',
-                child: AppChip(label: '삭제', selected: false, onTap: onRemove),
-              ),
+            if (slot.taken == 0)
+              if (onRemove case final onRemove?)
+                Semantics(
+                  label: '${index + 1}번째 구간',
+                  child: AppChip(label: '삭제', selected: false, onTap: onRemove),
+                ),
           ],
         ),
+        if (slot.taken > 0) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            [
+              '이미 ${slot.taken}명을 승인했어요',
+              if (onRemove != null) '승인한 사람이 있어 지울 수 없어요',
+            ].join('. '),
+            style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
       ],
     ),
   );

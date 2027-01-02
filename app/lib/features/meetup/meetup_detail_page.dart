@@ -14,6 +14,7 @@ import '../../core/auth/session.dart';
 import '../../core/korea_time.dart';
 import '../profile/profile_repository.dart';
 import 'apply_page.dart';
+import 'change_box.dart';
 import 'grade_line.dart';
 import 'meetup.dart';
 import 'meetup_action.dart';
@@ -74,16 +75,18 @@ class _MeetupDetailPageState extends ConsumerState<MeetupDetailPage>
       context,
       title: '참가를 취소할까요?',
       message: [
-        _now.isBefore(participation.lateFrom)
-            ? '지금 취소하면 늦은 취소로 기록되지 않아요.'
-            : '시작까지 24시간이 남지 않아 늦은 취소로 기록돼요.',
+        participation.lateExempt
+            ? '일시나 장소가 바뀐 모임이라 늦은 취소로 기록되지 않아요.'
+            : participation.lateAt(_now)
+            ? '시작까지 24시간이 남지 않아 늦은 취소로 기록돼요.'
+            : '지금 취소하면 늦은 취소로 기록되지 않아요.',
         meetup.status == MeetupStatus.open ? '자리는 다른 사람에게 열려요' : _noReapply,
       ].join(' '),
       confirmLabel: '참가 취소하기',
     );
     if (!confirmed || !mounted) return;
     // 답을 놓친 뒤 다시 보냈을 때는 응답이 없으므로 보낸 시각으로 판단한다.
-    var late = !_now.isBefore(participation.lateFrom);
+    var late = participation.lateAt(_now);
     final done = await act(
       'leave',
       id,
@@ -138,7 +141,7 @@ class _MeetupDetailPageState extends ConsumerState<MeetupDetailPage>
           loading: acting != null,
           onPressed: () => _leave(meetup, detail.participation!),
         );
-      case MyStanding.rejected:
+      case MyStanding.rejected || MyStanding.removed:
         return AppButton(
           label: '비슷한 모임 보기',
           onPressed: () => _findSimilar(meetup),
@@ -218,16 +221,27 @@ class _MeetupDetailPageState extends ConsumerState<MeetupDetailPage>
     final (title, message) = canceled && !(standing?.canceledByHost ?? false)
         ? ('취소된 모임이에요', null)
         : (standing?.title, standing?.message);
+    final reason = standing == MyStanding.removed
+        ? detail.participation?.removalReason
+        : null;
+    final changes = switch (standing) {
+      MyStanding.pending || MyStanding.joined when !canceled => detail.changes,
+      _ => null,
+    };
     return [
       if (title != null) ...[
         Semantics(header: true, child: Text(title, style: AppText.display)),
         if (message != null) ...[
           const SizedBox(height: AppSpace.xs),
           Text(
-            message,
+            reason == null ? message : '이유: ${reason.label}. $message',
             style: AppText.body.copyWith(color: AppColors.textSecondary),
           ),
         ],
+        const SizedBox(height: AppSpace.lg),
+      ],
+      if (changes != null) ...[
+        ChangeBox(changes: changes, meetup: meetup),
         const SizedBox(height: AppSpace.lg),
       ],
       Text(

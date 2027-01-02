@@ -4,9 +4,11 @@ import 'package:minton_match/components/app_button.dart';
 import 'package:minton_match/components/app_pick_field.dart';
 import 'package:minton_match/core/auth/session.dart';
 import 'package:minton_match/core/auth/tokens.dart';
+import 'package:minton_match/core/push/push_service.dart';
 import 'package:minton_match/features/auth/kakao_login_button.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/fake_push.dart';
 import '../../support/pump.dart';
 
 const _create = 'POST /api/v1/meetups';
@@ -31,9 +33,11 @@ Handler _conflict(String code, String message, [int? id]) =>
 Future<TestApp> _open(
   WidgetTester tester, {
   Map<String, Handler> handlers = const {},
+  PushService push = const NoPush(),
 }) async {
   final app = await pumpApp(
     tester,
+    push: push,
     credentials: memberCredentials,
     handlers: {..._detail, ...handlers},
   );
@@ -91,6 +95,18 @@ Future<void> _toLast(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('처음 모임을 연 뒤 알림을 안내하고, 닫으면 연 글이 나온다', (tester) async {
+    await _open(tester, push: FakePush(), handlers: {_create: _created});
+    await _toLast(tester);
+    await tapText(tester, '모집 시작하기');
+    expect(find.text('신청이 오면 알려 드릴까요?'), findsOneWidget);
+    await tapText(tester, '나중에');
+    expect(find.text('모집 글'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('모임 찾기'), findsOneWidget);
+  });
+
   testWidgets('세 단계를 적으면 모임이 올라가고 상세가 열린다', (tester) async {
     final app = await _open(tester, handlers: {_create: _created});
     expect(find.text('은평구'), findsOneWidget); // 선호 동네의 첫 번째

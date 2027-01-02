@@ -11,10 +11,13 @@ import '../../components/grade_badge.dart';
 import '../../components/page_layout.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/korea_time.dart';
+import '../../core/push/push_service.dart';
 import '../auth/auth_repository.dart';
 import '../auth/member_gate.dart';
 import '../profile/profile.dart';
 import '../profile/profile_repository.dart';
+import '../push/push_guide_page.dart';
+import '../push/push_registration.dart';
 
 /// 내 정보(A19). 설정 화면(A21)이 생길 때까지 로그아웃도 여기 둔다.
 class MePage extends StatelessWidget {
@@ -86,6 +89,23 @@ class _MyProfileState extends ConsumerState<_MyProfile> {
     );
   }
 
+  /// 알림의 상태. 종류별로 끄는 화면(A20)이 생길 때까지 전체만 켜고 끈다.
+  List<Widget> _notice() {
+    final push = ref.watch(pushProvider);
+    if (push == PushPermission.unavailable) return const [];
+    return [
+      const SizedBox(height: AppSpace.xl),
+      _Item('알림', push.off ? '꺼져 있어요. 결과는 내 모임에서 볼 수 있어요' : '켜져 있어요'),
+      AppButton(
+        label: push.off ? '알림 받기' : '기기 설정 열기',
+        kind: AppButtonKind.secondary,
+        onPressed: push.off
+            ? () => context.push(PushGuideReason.me.route)
+            : ref.read(pushProvider.notifier).openSettings,
+      ),
+    ];
+  }
+
   List<Widget> _profile(Profile profile) {
     final joined = toKorea(profile.joinedAt);
     return [
@@ -112,6 +132,7 @@ class _MyProfileState extends ConsumerState<_MyProfile> {
         label: profile.hasEmptyOptional ? '프로필 더 채우기' : '프로필 수정',
         onPressed: () => context.push(AppRoutes.profileEdit),
       ),
+      ..._notice(),
     ];
   }
 }

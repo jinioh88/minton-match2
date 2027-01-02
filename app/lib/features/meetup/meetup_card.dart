@@ -8,12 +8,21 @@ import 'slot_row.dart';
 
 /// 모집 글 카드. [onTap]이 없으면 미리보기다.
 class MeetupCard extends StatelessWidget {
-  const MeetupCard({required this.meetup, this.tag, this.onTap, super.key});
+  const MeetupCard({
+    required this.meetup,
+    this.tag,
+    this.note,
+    this.onTap,
+    super.key,
+  });
 
   final Meetup meetup;
 
   /// 내 모임에서 내 상태를 보여준다. 없으면 `내 급수 자리`나 `초보 환영`이 나온다.
   final AppTag? tag;
+
+  /// 장소 아래에 더하는 한 줄. 신청한 뒤 바뀐 것을 알린다.
+  final String? note;
   final VoidCallback? onTap;
 
   @override
@@ -55,6 +64,11 @@ class MeetupCard extends StatelessWidget {
                     ],
                   ),
                   Text(meetup.location, style: AppText.body),
+                  if (note case final note?)
+                    Text(
+                      note,
+                      style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   const SizedBox(height: AppSpace.md),
                   GradeLine(
                     composition: meetup.composition,

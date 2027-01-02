@@ -6,6 +6,7 @@ import 'package:minton_design_tokens/tokens.dart';
 import '../../app/routes.dart';
 import '../../components/app_bottom_sheet.dart';
 import '../../components/app_button.dart';
+import '../../components/app_chip.dart';
 import '../../components/app_tag.dart';
 import '../../components/app_toast.dart';
 import '../../components/grade_badge.dart';
@@ -18,6 +19,7 @@ import 'meetup.dart';
 import 'meetup_action.dart';
 import 'participation.dart';
 import 'participation_repository.dart';
+import 'removal_sheet.dart';
 
 /// 모임 관리(A11). 주최자가 신청과 참가자를 보고, 마감하거나 취소한다.
 class ManagePage extends ConsumerStatefulWidget {
@@ -80,6 +82,28 @@ class _ManagePageState extends ConsumerState<ManagePage> with MeetupAction {
     if (canceled && mounted) showAppToast(context, '모임을 취소했어요');
   }
 
+  Future<void> _remove(Participant person, {required bool open}) async {
+    if (acting != null) return;
+    final reason = await showRemovalSheet(
+      context,
+      nickname: person.nickname,
+      open: open,
+    );
+    if (reason == null || !mounted) return;
+    final repository = ref.read(participationRepositoryProvider);
+    final removed = await act(
+      'remove-${person.id}',
+      widget.id,
+      send: () => repository.remove(person.id, reason),
+      failTitle: '내보내지 못했어요',
+      doneCodes: const {'PARTICIPANT_NOT_JOINED'},
+      confirmDone: () => repository.isRemoved(widget.id, person.id),
+    );
+    if (removed && mounted) {
+      showAppToast(context, '${person.nickname} 님을 내보냈어요');
+    }
+  }
+
   void _openDetail() {
     if (widget.fromDetail) {
       context.pop();
@@ -134,6 +158,10 @@ class _ManagePageState extends ConsumerState<ManagePage> with MeetupAction {
       for (final item in management.participants)
         if (item.status == ParticipationStatus.canceled) item,
     ];
+    final removed = [
+      for (final item in management.participants)
+        if (item.status == ParticipationStatus.removed) item,
+    ];
     final canceled = meetup.status == MeetupStatus.canceled;
     final started = !toKorea(ref.read(clockProvider)()).isBefore(meetup.start);
     return [
@@ -169,6 +197,14 @@ class _ManagePageState extends ConsumerState<ManagePage> with MeetupAction {
         kind: AppButtonKind.secondary,
         onPressed: _openDetail,
       ),
+      if (!canceled && !started) ...[
+        const SizedBox(height: AppSpace.sm),
+        AppButton(
+          label: '모집 글 수정',
+          kind: AppButtonKind.secondary,
+          onPressed: () => context.push(AppRoutes.edit(widget.id)),
+        ),
+      ],
       if (!canceled) ...[
         _Section('확인할 신청 ${applicants.length}건'),
         if (applicants.isEmpty)
@@ -196,7 +232,20 @@ class _ManagePageState extends ConsumerState<ManagePage> with MeetupAction {
             style: AppText.body.copyWith(color: AppColors.textSecondary),
           ),
         for (final person in joined)
-          _Person(grade: person.grade, name: person.nickname),
+          _Person(
+            grade: person.grade,
+            name: person.nickname,
+            action: started
+                ? null
+                : AppChip(
+                    label: '내보내기',
+                    selected: false,
+                    onTap: () => _remove(
+                      person,
+                      open: meetup.status == MeetupStatus.open,
+                    ),
+                  ),
+          ),
         if (left.isNotEmpty) ...[
           _Section('취소한 사람 ${left.length}명'),
           for (final person in left)
@@ -204,6 +253,15 @@ class _ManagePageState extends ConsumerState<ManagePage> with MeetupAction {
               grade: person.grade,
               name: person.nickname,
               note: person.lateCancellation ? '늦은 취소' : null,
+            ),
+        ],
+        if (removed.isNotEmpty) ...[
+          _Section('내보낸 사람 ${removed.length}명'),
+          for (final person in removed)
+            _Person(
+              grade: person.grade,
+              name: person.nickname,
+              note: person.removalReason?.label,
             ),
         ],
       ],
@@ -250,6 +308,7 @@ class _Person extends StatelessWidget {
     this.tag,
     this.note,
     this.onTap,
+    this.action,
   });
 
   final Grade grade;
@@ -258,43 +317,51 @@ class _Person extends StatelessWidget {
   final String? note;
   final VoidCallback? onTap;
 
+  /// 오른쪽에 두는 버튼. 낭독기에서는 이름과 따로 누른다.
+  final Widget? action;
+
   @override
-  Widget build(BuildContext context) => MergeSemantics(
-    child: Semantics(
-      button: onTap != null,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSize.touch),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-            child: Row(
-              children: [
-                GradeBadge(grade),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name, style: AppText.button),
-                      if (note case final note?)
-                        Text(
-                          note,
-                          style: AppText.bodySmall.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
+  Widget build(BuildContext context) => action == null
+      ? MergeSemantics(child: _row())
+      : Row(
+          children: [
+            Expanded(child: MergeSemantics(child: _row())),
+            const SizedBox(width: AppSpace.sm),
+            Semantics(label: name, child: action),
+          ],
+        );
+
+  Widget _row() => Semantics(
+    button: onTap != null,
+    child: InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppSize.touch),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          child: Row(
+            children: [
+              GradeBadge(grade),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: AppText.button),
+                    if (note case final note?)
+                      Text(
+                        note,
+                        style: AppText.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
                         ),
-                      if (tag case final tag?) AppTag(tag),
-                    ],
-                  ),
+                      ),
+                    if (tag case final tag?) AppTag(tag),
+                  ],
                 ),
-                if (onTap != null)
-                  const Icon(
-                    Icons.chevron_right,
-                    color: AppColors.textSecondary,
-                  ),
-              ],
-            ),
+              ),
+              if (onTap != null)
+                const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+            ],
           ),
         ),
       ),

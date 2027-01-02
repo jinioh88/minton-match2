@@ -18,6 +18,7 @@ enum Gender {
 /// 가입을 마친 회원의 프로필.
 class Profile {
   const Profile({
+    required this.memberId,
     required this.nickname,
     required this.gender,
     required this.grade,
@@ -30,6 +31,7 @@ class Profile {
   });
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
+    memberId: json['memberId'] as int,
     nickname: json['nickname'] as String,
     gender: Gender.fromApi(json['gender'] as String),
     grade: GradeApi.parse(json['skillLevel'] as String),
@@ -44,6 +46,7 @@ class Profile {
     introduction: json['introduction'] as String?,
   );
 
+  final int memberId;
   final String nickname;
   final Gender gender;
   final Grade grade;

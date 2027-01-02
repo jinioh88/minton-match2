@@ -143,6 +143,7 @@ class _MyMeetupsState extends ConsumerState<_MyMeetups> {
       itemBuilder: (context, item) => MeetupCard(
         meetup: item.meetup,
         tag: _tag(item, now),
+        note: _note(item, now),
         onTap: () => context.push(
           item.hosting
               ? AppRoutes.manage(item.meetup.id!)
@@ -151,6 +152,13 @@ class _MyMeetupsState extends ConsumerState<_MyMeetups> {
       ),
     );
   }
+
+  /// 신청한 뒤 바뀐 것. 모임이 시작될 때까지 보여준다.
+  static String? _note(MyMeetup item, DateTime now) =>
+      switch (item.standing(now)) {
+        MyStanding.pending || MyStanding.joined => item.changes?.summary,
+        _ => null,
+      };
 
   static AppTag _tag(MyMeetup item, DateTime now) {
     if (item.hosting) {
@@ -162,6 +170,7 @@ class _MyMeetupsState extends ConsumerState<_MyMeetups> {
       kind: switch (standing) {
         MyStanding.joined => AppTagKind.done,
         MyStanding.rejected ||
+        MyStanding.removed ||
         MyStanding.applicationCanceledByHost ||
         MyStanding.participationCanceledByHost => AppTagKind.negative,
         _ => AppTagKind.basic,

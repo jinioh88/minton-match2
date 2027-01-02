@@ -14,6 +14,8 @@ import '../../core/auth/session.dart';
 import '../../core/korea_time.dart';
 import '../auth/member_gate.dart';
 import '../profile/profile_repository.dart';
+import '../push/push_guide_page.dart';
+import '../push/push_registration.dart';
 import 'meetup.dart';
 import 'meetup_action.dart';
 import 'meetup_repository.dart';
@@ -67,7 +69,11 @@ class _ApplyPageState extends ConsumerState<ApplyPage> with MeetupAction {
     );
     if (!mounted || actionError != null) return;
     if (sent) showAppToast(context, '신청을 보냈어요');
-    context.pop();
+    if (sent && ref.read(pushProvider.notifier).takeGuide()) {
+      context.pushReplacement(PushGuideReason.applied.route);
+    } else {
+      context.pop();
+    }
   }
 
   @override

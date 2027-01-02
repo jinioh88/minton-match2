@@ -27,6 +27,9 @@ flutter run -d <기기 ID> --dart-define-from-file=config/local.json
 |---|---|
 | `API_BASE_URL` | 백엔드 주소. 출시용 빌드는 `https`만 받는다 |
 | `KAKAO_NATIVE_APP_KEY` | 카카오 네이티브 앱 키. 로그인 뒤 돌아올 URL 스킴도 빌드할 때 이 값으로 만든다. 비어 있으면 카카오 로그인이 동작하지 않는다 |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID` | 푸시를 받는 Firebase 프로젝트. 기기별 값까지 네 개가 모두 있어야 푸시가 켜진다. 하나라도 비어 있으면 **푸시만 꺼지고** 앱은 그대로 동작한다. `google-services.json`은 필요 없다 |
+| `FIREBASE_ANDROID_APP_ID`, `FIREBASE_ANDROID_API_KEY` | Firebase에 더한 Android 앱의 값 |
+| `FIREBASE_IOS_APP_ID`, `FIREBASE_IOS_API_KEY` | Firebase에 더한 iOS 앱의 값. Apple 개발자 프로그램에 가입하기 전에는 비워 둔다 |
 | `TERMS_URL`, `PRIVACY_URL` | 약관 문서 주소. 웹의 `/terms`와 `/privacy`다. 개발할 때는 `../web`의 서버를 켜 둔다. 비어 있으면 `준비 중`으로 보인다 |
 | `TERMS_VERSION` | 동의받는 이용약관의 시행일 |
 | `OPTIONAL_INFO_VERSION` | 선택 정보 안내문의 시행일. 프로필 수정 화면의 안내문을 바꾸면 함께 바꾼다 |

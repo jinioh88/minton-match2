@@ -8,6 +8,7 @@ import 'package:minton_match/core/auth/credential_storage.dart';
 import 'package:minton_match/core/auth/session.dart';
 import 'package:minton_match/core/auth/tokens.dart';
 import 'package:minton_match/core/korea_time.dart';
+import 'package:minton_match/core/push/push_service.dart';
 import 'package:minton_match/features/auth/auth_repository.dart';
 import 'package:minton_match/features/auth/social_login.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -161,6 +162,7 @@ class TestApp {
     FakeKakao? kakao,
     Map<String, Object> preferences = const {},
     DateTime Function()? clock,
+    PushService push = const NoPush(),
   }) async {
     SharedPreferences.setMockInitialValues(preferences);
     final api = FakeApi(handlers);
@@ -178,6 +180,7 @@ class TestApp {
         credentialStorageProvider.overrideWithValue(storage),
         initialCredentialsProvider.overrideWithValue(credentials),
         kakaoLoginProvider.overrideWithValue(login),
+        pushServiceProvider.overrideWithValue(push),
         clockProvider.overrideWithValue(clock ?? () => testNow),
       ],
     );
@@ -323,6 +326,7 @@ Map<String, dynamic> participantJson(
   String nickname, {
   String status = 'JOINED',
   bool late = false,
+  String? reason,
 }) => {
   'participantId': nickname.hashCode,
   'status': status,
@@ -332,9 +336,22 @@ Map<String, dynamic> participantJson(
   'joinedAt': '2026-12-30T01:00:00Z',
   'endedAt': null,
   'lateCancellation': late,
+  'removalReason': ?reason,
 };
 
-Map<String, dynamic> applicationJson(String status) => {
+/// [changed]가 있으면 신청할 때는 12/30(수) 10:00~12:00 마포구 옛체육관, 5,000원이었다.
+Map<String, dynamic> applicationJson(
+  String status, {
+  List<String> changed = const [],
+}) => {
+  'appliedSnapshot': {
+    'startAt': '2026-12-30T01:00:00Z',
+    'endAt': '2026-12-30T03:00:00Z',
+    'area': {'code': '11440', 'name': '마포구', 'sido': '서울특별시'},
+    'placeName': '옛체육관',
+    'feeWon': 5000,
+  },
+  'changedSinceApplied': changed,
   'applicationId': 7,
   'status': status,
   'slot': slotJson('C', 'B', 4),
@@ -346,7 +363,11 @@ Map<String, dynamic> applicationJson(String status) => {
 Map<String, dynamic> participationJson(
   String status, {
   String lateFrom = '2026-12-30T05:00:00Z',
+  bool? exempt,
+  String? reason,
 }) => {
+  'lateCancellationExempt': ?exempt,
+  'removalReason': ?reason,
   'participantId': 9,
   'status': status,
   'slot': slotJson('C', 'B', 4),

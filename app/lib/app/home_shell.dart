@@ -20,7 +20,7 @@ class HomeShell extends ConsumerWidget {
         selectedIndex: shell.currentIndex,
         // 이미 열린 탭을 다시 누르면 그 탭의 첫 화면으로 돌아간다.
         onDestinationSelected: (index) {
-          // 알림이 없어 결과를 내 모임에서 확인하므로, 열 때마다 새로 읽는다.
+          // 알림을 끈 사람은 결과를 내 모임에서 확인하므로, 열 때마다 새로 읽는다.
           if (index == _myMeetups) ref.invalidate(myMeetupsProvider);
           shell.goBranch(index, initialLocation: index == shell.currentIndex);
         },

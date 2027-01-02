@@ -69,6 +69,10 @@ class MeetupRepository {
     final json = await _api.request('POST', _path, body: body);
     return (json! as Map<String, dynamic>)['meetupId'] as int;
   }
+
+  /// 바뀐 항목만 보낸다. [version]은 고치기 시작할 때 읽은 글의 것이다.
+  Future<void> update(int id, int version, Map<String, dynamic> changes) => _api
+      .request('PATCH', '$_path/$id', body: {'version': version, ...changes});
 }
 
 /// 누가 보고 있는지. 로그인 상태나 내 급수, 성별이 바뀌면 `forMe`와 정렬이 달라지므로

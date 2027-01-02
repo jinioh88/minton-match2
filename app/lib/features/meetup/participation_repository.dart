@@ -57,7 +57,7 @@ class ParticipationRepository {
   Future<void> reject(int applicationId) =>
       _api.request('POST', '$_applications/$applicationId/reject');
 
-  /// 취소한 사람도 함께 온다.
+  /// 취소한 사람과 내보낸 사람도 함께 온다.
   Future<List<Participant>> participants(int meetupId) async {
     final json = await _api.request(
       'GET',
@@ -69,6 +69,20 @@ class ParticipationRepository {
         Participant.fromJson(item),
     ];
   }
+
+  Future<void> remove(int participantId, RemovalReason reason) => _api.request(
+    'POST',
+    '/api/v1/participants/$participantId/remove',
+    body: {'reason': reason.apiName},
+  );
+
+  /// 정말 내보내졌는지. 상대가 먼저 취소했으면 `false`다.
+  Future<bool> isRemoved(int meetupId, int participantId) async =>
+      (await participants(meetupId)).any(
+        (person) =>
+            person.id == participantId &&
+            person.status == ParticipationStatus.removed,
+      );
 
   /// 늦은 취소로 기록됐는지 돌려준다.
   Future<bool> leave(int meetupId) async {

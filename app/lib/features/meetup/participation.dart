@@ -37,7 +37,10 @@ enum ParticipationStatus {
   canceled('CANCELED'),
   canceledByHost('CANCELED_BY_HOST'),
 
-  /// 이 앱이 모르는 값. 주최자가 내보낸 것(S11의 나머지)이 나중에 더해진다.
+  /// 주최자가 이 사람만 내보냈다.
+  removed('REMOVED_BY_HOST'),
+
+  /// 이 앱이 모르는 값.
   unknown('');
 
   const ParticipationStatus(this.apiName);
@@ -50,9 +53,81 @@ enum ParticipationStatus {
   final String apiName;
 }
 
+/// 주최자가 참가자를 내보내며 고른 이유. 내보내진 사람에게도 보인다.
+enum RemovalReason {
+  skillMismatch('SKILL_MISMATCH', '급수가 맞지 않아요'),
+  noContact('NO_CONTACT', '연락이 되지 않아요'),
+  planChanged('PLAN_CHANGED', '모임 계획이 바뀌었어요'),
+  other('OTHER', '그 밖의 이유');
+
+  const RemovalReason(this.apiName, this.label);
+
+  /// 없거나 이 앱이 모르는 이유면 `null`이다.
+  static RemovalReason? fromApi(Object? name) =>
+      values.where((reason) => reason.apiName == name).firstOrNull;
+
+  final String apiName;
+  final String label;
+}
+
+/// 내가 신청한 뒤 바뀐 것. 여러 번 바뀌어도 신청할 때와 지금만 견준다.
+class MeetupChanges {
+  const MeetupChanges({
+    required this.start,
+    required this.end,
+    required this.location,
+    required this.feeWon,
+    required this.schedule,
+    required this.place,
+    required this.fee,
+  });
+
+  /// 바뀐 것이 없으면 `null`이다. 이 앱이 모르는 항목은 세지 않는다.
+  static MeetupChanges? fromJson(Map<String, dynamic>? application) {
+    final changed = application?['changedSinceApplied'] as List? ?? const [];
+    final before = application?['appliedSnapshot'] as Map<String, dynamic>?;
+    final schedule = changed.contains('START_AT') || changed.contains('END_AT');
+    final place = changed.contains('AREA') || changed.contains('PLACE_NAME');
+    final fee = changed.contains('FEE_WON');
+    if (before == null || !(schedule || place || fee)) return null;
+    final area = Area.fromJson(before['area'] as Map<String, dynamic>);
+    return MeetupChanges(
+      start: toKorea(DateTime.parse(before['startAt'] as String)),
+      end: toKorea(DateTime.parse(before['endAt'] as String)),
+      location: '${area.label} ${before['placeName']}',
+      feeWon: before['feeWon'] as int?,
+      schedule: schedule,
+      place: place,
+      fee: fee,
+    );
+  }
+
+  /// 신청할 때의 값.
+  final DateTime start;
+  final DateTime end;
+  final String location;
+  final int? feeWon;
+
+  /// 무엇이 달라졌는지.
+  final bool schedule;
+  final bool place;
+  final bool fee;
+
+  /// `일시와 장소가 바뀌었어요`
+  String get summary {
+    final names = [if (schedule) '일시', if (place) '장소', if (fee) '참가비'];
+    return '${names.join(names.length > 2 ? ', ' : '와 ')}가 바뀌었어요';
+  }
+}
+
 /// 내 참가 기록.
 class MyParticipation {
-  const MyParticipation({required this.status, required this.lateFrom});
+  const MyParticipation({
+    required this.status,
+    required this.lateFrom,
+    this.lateExempt = false,
+    this.removalReason,
+  });
 
   factory MyParticipation.fromJson(Map<String, dynamic> json) =>
       MyParticipation(
@@ -60,12 +135,22 @@ class MyParticipation {
         lateFrom: toKorea(
           DateTime.parse(json['lateCancellationFrom'] as String),
         ),
+        lateExempt: json['lateCancellationExempt'] == true,
+        removalReason: RemovalReason.fromApi(json['removalReason']),
       );
 
   final ParticipationStatus status;
 
   /// 이때부터 취소하면 늦은 취소로 기록된다. 한국 시간([toKorea]).
   final DateTime lateFrom;
+
+  /// 신청한 뒤 일시나 장소가 바뀌어, [lateFrom]이 지나도 늦은 취소가 아니다.
+  final bool lateExempt;
+
+  /// 내보내졌을 때 주최자가 고른 이유.
+  final RemovalReason? removalReason;
+
+  bool lateAt(DateTime now) => !lateExempt && !now.isBefore(lateFrom);
 }
 
 /// 화면에 보여줄 내 신청이나 참가의 상태.
@@ -80,6 +165,7 @@ enum MyStanding {
   played('참가한 모임', '참가한 모임이에요', null),
   left('참가 취소함', null, null),
   participationCanceledByHost('취소된 모임', '주최자가 모임을 취소했어요', '내 취소 기록에는 남지 않아요'),
+  removed('참가 제외됨', '주최자가 참가를 취소했어요', '내 취소나 노쇼 기록에는 남지 않아요'),
   unknown('상태를 확인할 수 없어요', '상태를 확인할 수 없어요', null);
 
   const MyStanding(this.tag, this.title, this.message);
@@ -126,6 +212,7 @@ MyStanding? standingOf({
     (_, ParticipationStatus.canceled) => MyStanding.left,
     (_, ParticipationStatus.canceledByHost) =>
       MyStanding.participationCanceledByHost,
+    (_, ParticipationStatus.removed) => MyStanding.removed,
     (_, ParticipationStatus.unknown || null) => MyStanding.unknown,
   };
 }
@@ -224,23 +311,29 @@ class Applicant {
 /// 주최자가 보는 참가자.
 class Participant {
   const Participant({
+    required this.id,
     required this.nickname,
     required this.grade,
     required this.status,
     required this.lateCancellation,
+    this.removalReason,
   });
 
   factory Participant.fromJson(Map<String, dynamic> json) => Participant(
+    id: json['participantId'] as int,
     nickname: json['nickname'] as String,
     grade: GradeApi.parse(json['skillLevel'] as String),
     status: ParticipationStatus.fromApi(json['status']),
     lateCancellation: json['lateCancellation'] == true,
+    removalReason: RemovalReason.fromApi(json['removalReason']),
   );
 
+  final int id;
   final String nickname;
   final Grade grade;
   final ParticipationStatus status;
   final bool lateCancellation;
+  final RemovalReason? removalReason;
 }
 
 /// 내 모임 한 건.
@@ -251,6 +344,7 @@ class MyMeetup {
     required this.pendingCount,
     this.application,
     this.participation,
+    this.changes,
   });
 
   factory MyMeetup.fromJson(Map<String, dynamic> json) {
@@ -266,6 +360,7 @@ class MyMeetup {
       participation: participation == null
           ? null
           : ParticipationStatus.fromApi(participation['status']),
+      changes: MeetupChanges.fromJson(application),
     );
   }
 
@@ -276,6 +371,7 @@ class MyMeetup {
   final int pendingCount;
   final ApplicationStatus? application;
   final ParticipationStatus? participation;
+  final MeetupChanges? changes;
 
   MyStanding standing(DateTime now) =>
       standingOf(

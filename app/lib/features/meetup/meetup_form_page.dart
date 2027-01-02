@@ -24,10 +24,14 @@ import '../../core/reference/reference_data.dart';
 import '../auth/member_gate.dart';
 import '../profile/profile.dart';
 import '../profile/profile_repository.dart';
+import '../push/push_guide_page.dart';
+import '../push/push_registration.dart';
 import 'meetup.dart';
+import 'meetup_action.dart';
 import 'meetup_calendar.dart';
 import 'meetup_card.dart';
 import 'meetup_draft.dart';
+import 'meetup_edit_page.dart';
 import 'meetup_repository.dart';
 import 'slot_editor.dart';
 
@@ -60,7 +64,10 @@ class MeetupFormPage extends ConsumerWidget {
       );
     }
     return switch (ref.watch(myProfileProvider)) {
-      AsyncValue(:final value?) => _MeetupForm(me: value),
+      AsyncValue(:final value?) => MeetupForm(
+        me: value,
+        draft: ref.read(meetupDraftProvider),
+      ),
       AsyncError(:final error) => PageLayout(
         title: '모임 열기',
         children: [
@@ -75,19 +82,24 @@ class MeetupFormPage extends ConsumerWidget {
   }
 }
 
-class _MeetupForm extends ConsumerStatefulWidget {
-  const _MeetupForm({required this.me});
+/// 모임 열기와 모집 글 수정이 함께 쓰는 입력 화면.
+class MeetupForm extends ConsumerStatefulWidget {
+  const MeetupForm({required this.me, required this.draft, super.key});
 
   final Profile me;
 
+  /// 올린 글을 고치는 중이면 [MeetupDraft.original]이 있다.
+  final MeetupDraft draft;
+
   @override
-  ConsumerState<_MeetupForm> createState() => _MeetupFormState();
+  ConsumerState<MeetupForm> createState() => _MeetupFormState();
 }
 
-class _MeetupFormState extends ConsumerState<_MeetupForm> {
+class _MeetupFormState extends ConsumerState<MeetupForm> {
   static const _steps = 3;
 
-  late final MeetupDraft _draft = ref.read(meetupDraftProvider);
+  late final MeetupDraft _draft = widget.draft;
+  late final MeetupOriginal? _original = _draft.original;
   late final _place = TextEditingController(text: _draft.place);
   late final _fee = TextEditingController(text: _draft.fee);
   late final _description = TextEditingController(text: _draft.description);
@@ -129,6 +141,19 @@ class _MeetupFormState extends ConsumerState<_MeetupForm> {
       _goTo(_draft.step - 1);
       return;
     }
+    if (_original != null) {
+      if (_draft.changes.isNotEmpty) {
+        final leave = await showConfirmSheet(
+          context,
+          title: '수정을 그만둘까요?',
+          message: '바꾼 내용이 저장되지 않아요.',
+          confirmLabel: '나가기',
+        );
+        if (!leave || !mounted) return;
+      }
+      _closeEdit();
+      return;
+    }
     if (!_draft.isEmpty) {
       final leave = await showConfirmSheet(
         context,
@@ -168,6 +193,8 @@ class _MeetupFormState extends ConsumerState<_MeetupForm> {
             _error = error;
             _feeError = error;
           });
+        } else if (_original case final original?) {
+          _save(original);
         } else {
           _submit();
         }
@@ -211,6 +238,123 @@ class _MeetupFormState extends ConsumerState<_MeetupForm> {
     }
   }
 
+  /// 고치던 내용을 지우고 모임 관리로 돌아간다.
+  void _closeEdit() {
+    _draft.closed = true;
+    // 답을 놓친 수정이 서버에는 저장됐을 수 있다.
+    if (_draft.unconfirmed != null) refreshMeetup(ref, _original!.id);
+    context.pop();
+  }
+
+  Future<void> _save(MeetupOriginal original) async {
+    if (_draft.scheduleError(_now, _area) case final error?) {
+      _goTo(0, error: error);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final update = _draft.update;
+    if (update.isEmpty) {
+      setState(() => _error = '바꾼 내용이 없어요');
+      return;
+    }
+    if (!await _confirmNotice(original, _draft.changes) || !mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(meetupRepositoryProvider)
+          .update(original.id, original.version, update);
+      if (!mounted) return;
+      refreshMeetup(ref, original.id);
+      showAppToast(context, '모집 글을 수정했어요');
+      _closeEdit();
+    } on NetworkException catch (error) {
+      _draft.unconfirmed = jsonEncode(update);
+      if (mounted) setState(() => _error = error.message);
+    } on ApiException catch (error) {
+      if (error.status >= 500) _draft.unconfirmed = jsonEncode(update);
+      if (mounted) await _showEditError(original, error);
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// 일시나 장소가 바뀌면 신청자와 참가자에게 알림이 가므로 먼저 확인받는다.
+  Future<bool> _confirmNotice(
+    MeetupOriginal original,
+    Map<String, dynamic> changes,
+  ) async {
+    final changed = [
+      if (changes.containsKey('startAt') || changes.containsKey('endAt')) '일시',
+      if (changes.containsKey('areaCode') || changes.containsKey('placeName'))
+        '장소',
+    ].join('와 ');
+    final people = [
+      if (original.applicants > 0) '기다리는 신청자 ${original.applicants}명',
+      if (original.participants > 0) '참가자 ${original.participants}명',
+    ].join('과 ');
+    if (changed.isEmpty || people.isEmpty) return true;
+    return showConfirmSheet(
+      context,
+      title: '$changed를 바꿀까요?',
+      message:
+          '$people에게 알려요. 바뀌기 전에 신청한 사람은 '
+          '참가를 취소해도 늦은 취소로 기록되지 않아요',
+      confirmLabel: '수정하기',
+      confirmKind: AppButtonKind.primary,
+    );
+  }
+
+  Future<void> _showEditError(
+    MeetupOriginal original,
+    ApiException error,
+  ) async {
+    switch (error.code) {
+      case 'MEETUP_VERSION_MISMATCH':
+        setState(() => _loading = false);
+        await showNoticeSheet(
+          context,
+          title: '그사이 글이 바뀌었어요',
+          message: '지금 글을 다시 불러올게요. 고치던 내용은 저장되지 않아요',
+        );
+        if (!mounted) return;
+        refreshMeetup(ref, original.id);
+        final edit = ref.read(meetupEditProvider.notifier);
+        if (error.body['meetup'] case final Map<String, dynamic> latest) {
+          edit.start(
+            MeetupDetail.fromJson(latest),
+            memberId: original.memberId,
+          );
+        } else {
+          ref.invalidate(meetupEditSourceProvider(original.id));
+          edit.clear();
+        }
+      case 'MEETUP_ALREADY_STARTED' ||
+          'MEETUP_CANCELED' ||
+          'MEETUP_NOT_FOUND' ||
+          'NOT_HOST':
+        setState(() => _loading = false);
+        await showNoticeSheet(
+          context,
+          title: '수정하지 못했어요',
+          message: error.message,
+        );
+        if (!mounted) return;
+        refreshMeetup(ref, original.id);
+        _closeEdit();
+      case 'MEETUP_DUPLICATED':
+        _goTo(0, error: '같은 시각, 같은 장소에 연 모임이 이미 있어요');
+      case 'SLOT_IN_USE' || 'SLOT_CAPACITY_BELOW_TAKEN':
+        _goTo(1, error: error.message);
+      default:
+        _showError(error);
+    }
+  }
+
   /// 같은 시각과 장소에 이미 올린 글이 있다. 앞서 보낸 것이 올라가 있던 것이면 바로 연다.
   Future<void> _openExisting(int id, {required bool sameContent}) async {
     if (!sameContent) {
@@ -233,7 +377,14 @@ class _MeetupFormState extends ConsumerState<_MeetupForm> {
       ..invalidate(meetupDraftProvider)
       ..invalidate(meetupListProvider);
     if (created) showAppToast(context, '모임을 열었어요');
+    final router = GoRouter.of(context);
+    final guide = created && ref.read(pushProvider.notifier).takeGuide();
     context.go(AppRoutes.meetup(id));
+    if (!guide) return;
+    // 상세로 옮긴 뒤에 얹어야 뒤로 갔을 때 상세가 나온다.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => router.push(PushGuideReason.hosted.route),
+    );
   }
 
   /// 고칠 항목이 있는 단계로 돌아가 이유를 보여준다. 적은 내용은 그대로 둔다.
@@ -272,12 +423,16 @@ class _MeetupFormState extends ConsumerState<_MeetupForm> {
         if (!didPop) _back();
       },
       child: PageLayout(
-        title: '모임 열기',
+        title: _original == null ? '모임 열기' : '모집 글 수정',
         onBack: _back,
         scrollController: _scroll,
         error: _error,
         footer: AppButton(
-          label: _draft.step < _steps - 1 ? '다음' : '모집 시작하기',
+          label: _draft.step < _steps - 1
+              ? '다음'
+              : _original == null
+              ? '모집 시작하기'
+              : '수정하기',
           loading: _loading,
           onPressed: _next,
         ),
@@ -299,6 +454,10 @@ class _MeetupFormState extends ConsumerState<_MeetupForm> {
   List<Widget> _schedule() {
     final day = _draft.day;
     return [
+      if (_original?.detail.meetup.status == MeetupStatus.closed) ...[
+        const _Help('모집을 마감한 글이에요. 고쳐도 다시 모집하지는 않아요'),
+        const SizedBox(height: AppSpace.lg),
+      ],
       const Text('언제, 어디서 치나요?', style: AppText.display),
       const SizedBox(height: AppSpace.lg),
       _Chips(

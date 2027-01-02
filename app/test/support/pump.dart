@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minton_match/app/minton_app.dart';
 import 'package:minton_match/core/auth/tokens.dart';
+import 'package:minton_match/core/push/push_service.dart';
 
 import 'fake_api.dart';
 
@@ -14,6 +15,7 @@ Future<TestApp> pumpApp(
   FakeKakao? kakao,
   Map<String, Object> preferences = const {},
   DateTime Function()? clock,
+  PushService push = const NoPush(),
 }) async {
   // 다른 것에 가려진 버튼을 누르면 실패하게 한다.
   WidgetController.hitTestWarningShouldBeFatal = true;
@@ -29,8 +31,11 @@ Future<TestApp> pumpApp(
     kakao: kakao,
     preferences: preferences,
     clock: clock,
+    push: push,
   );
   addTearDown(app.container.dispose);
+  // 한 테스트에서 여러 번 띄울 때 앞의 앱이 남지 않게 한다.
+  await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: app.container,
