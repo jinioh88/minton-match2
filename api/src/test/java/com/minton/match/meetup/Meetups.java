@@ -14,9 +14,9 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  *
  * <p>기준 요청은 고정 시계(2026-12-23T00:00:00Z, 한국 시간 12월 23일 오전 9시)에 맞춰 둔다. 시작은 12월 30일 오후 2시다.
  */
-final class Meetups {
+public final class Meetups {
 
-    static final String START_AT = "2026-12-30T05:00:00Z";
+    public static final String START_AT = "2026-12-30T05:00:00Z";
     static final String END_AT = "2026-12-30T08:00:00Z";
 
     private Meetups() {}
@@ -54,12 +54,12 @@ final class Meetups {
         return Long.valueOf(String.valueOf(applied.get("applicationId")));
     }
 
-    static Long apply(RestTestClient client, String token, Long meetupId) {
+    public static Long apply(RestTestClient client, String token, Long meetupId) {
         return apply(client, token, meetupId, null);
     }
 
     /** 승인한다. */
-    static void approve(RestTestClient client, String hostToken, Long applicationId) {
+    public static void approve(RestTestClient client, String hostToken, Long applicationId) {
         client.post()
                 .uri("/api/v1/applications/{id}/approve", applicationId)
                 .headers(headers -> bearer(headers, hostToken))
@@ -69,12 +69,12 @@ final class Meetups {
     }
 
     /** 신청하고 바로 승인까지 한다. 참가자를 만들 때 쓴다. */
-    static void join(RestTestClient client, String hostToken, String memberToken, Long meetupId) {
+    public static void join(RestTestClient client, String hostToken, String memberToken, Long meetupId) {
         approve(client, hostToken, apply(client, memberToken, meetupId));
     }
 
     /** 모집 글을 올리고 번호를 돌려준다. */
-    static Long create(RestTestClient client, String token, Consumer<Map<String, Object>> customizer) {
+    public static Long create(RestTestClient client, String token, Consumer<Map<String, Object>> customizer) {
         Map<?, ?> created = client.post()
                 .uri("/api/v1/meetups")
                 .headers(headers -> bearer(headers, token))

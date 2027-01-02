@@ -40,3 +40,16 @@ social:
     # 카카오 개발자 앱 번호. 등록 전에는 비어 있고, 이때 카카오 로그인은 동작하지 않는다.
     app-id: ${KAKAO_APP_ID:}
     base-url: https://kapi.kakao.com
+
+app:
+  firebase:
+    # 서비스 계정 키. **저장소에 두지 않는다.**
+    # 운영은 내용을 환경 변수로 받고, 로컬은 저장소 밖의 파일 경로를 쓴다.
+    # 둘 다 비어 있으면 로그 발송기로 뜬다 — 푸시는 나가지 않지만 나머지는 모두 돌아간다.
+    service-account-json: ${FIREBASE_SERVICE_ACCOUNT_JSON:}
+    service-account-file: ${FIREBASE_SERVICE_ACCOUNT_FILE:}
+    connect-timeout: 5s
+    read-timeout: 10s
+  notification:
+    # 알림을 저장하면 커밋된 뒤에 발송기를 한 번 깨운다. 테스트에서는 끈다.
+    wake-on-commit: true

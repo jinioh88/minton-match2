@@ -21,7 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * 신청과 승인의 동시 요청 (T59).
+ * 신청과 승인의 동시 요청 (T59), 수정과 내보내기가 겹칠 때 (T84).
  *
  * <p>이 범위에서 동시 요청이 진짜로 문제되는 곳을 모았다. 모두 <b>모집 글 행을 먼저 잠그는 것</b>으로 막는다. 잠금을 빼면 이 테스트들이 깨진다.
  */
@@ -240,6 +240,249 @@ class ApplicationConcurrencyTest {
     }
 
     /** 모두 같은 순간에 출발시킨다. 돌아온 상태 코드는 넣은 차례와 같다. */
+    @Test
+    @DisplayName("승인과 인원 줄이기가 겹쳐도 둘 다 통과하지 않는다")
+    void approveAndShrinkCapacity() throws Exception {
+        String hostToken = Api.signUpActive(client, "kakao-9601", "승인수정주최").accessToken();
+        Long meetupId = Meetups.create(client, hostToken, request -> {
+            request.put("areaCode", "11545");
+            request.put("placeName", "승인수정체육관");
+            request.put("slots", List.of(Map.of("minSkillLevel", "BEGINNER", "maxSkillLevel", "D", "capacity", 2)));
+        });
+        String one = Api.signUpActive(client, "kakao-9602", "승인수정하나").accessToken();
+        String two = Api.signUpActive(client, "kakao-9603", "승인수정둘").accessToken();
+        Long first = Meetups.apply(client, one, meetupId);
+        Long second = Meetups.apply(client, two, meetupId);
+        Long slotId = slotIdOf(hostToken, meetupId);
+
+        // 정원 2에 두 건을 승인하면서 동시에 인원을 1로 줄인다
+        List<Integer> statuses = inParallel(List.of(
+                () -> approveStatus(hostToken, first),
+                () -> approveStatus(hostToken, second),
+                () -> shrinkStatus(hostToken, meetupId, slotId, 1)));
+
+        int approved = participantCount(hostToken, meetupId);
+        int capacity = capacityOf(hostToken, meetupId);
+        assertThat(approved)
+                .describedAs("승인된 인원이 정원을 넘으면 안 된다. 상태들: %s", statuses)
+                .isLessThanOrEqualTo(capacity);
+    }
+
+    @Test
+    @DisplayName("승인과 내보내기가 겹쳐도 정원을 넘지 않는다")
+    void approveAndRemove() throws Exception {
+        String hostToken = Api.signUpActive(client, "kakao-9604", "승인내보내주최").accessToken();
+        Long meetupId = Meetups.create(client, hostToken, request -> {
+            request.put("areaCode", "11545");
+            request.put("placeName", "승인내보내체육관");
+            request.put("slots", List.of(Map.of("minSkillLevel", "BEGINNER", "maxSkillLevel", "D", "capacity", 2)));
+        });
+        String joined = Api.signUpActive(client, "kakao-9605", "내보낼참가자").accessToken();
+        Meetups.join(client, hostToken, joined, meetupId);
+        String waiting = Api.signUpActive(client, "kakao-9606", "기다리는신청자").accessToken();
+        Long applicationId = Meetups.apply(client, waiting, meetupId);
+        Long participantId = participantIdOf(hostToken, meetupId);
+
+        // 자리가 하나 남은 구간에서 한쪽이 내보내고 다른 쪽이 승인한다
+        inParallel(List.of(
+                () -> approveStatus(hostToken, applicationId),
+                () -> removeStatus(hostToken, participantId)));
+
+        assertThat(participantCount(hostToken, meetupId))
+                .describedAs("참가 중인 사람이 정원을 넘으면 안 된다")
+                .isLessThanOrEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("같은 참가를 동시에 내보내도 한 번만 처리된다")
+    void duplicateRemoval() throws Exception {
+        String hostToken = Api.signUpActive(client, "kakao-9607", "중복내보내주최").accessToken();
+        Long meetupId = Meetups.create(client, hostToken, request -> {
+            request.put("areaCode", "11545");
+            request.put("placeName", "중복내보내체육관");
+        });
+        String member = Api.signUpActive(client, "kakao-9608", "중복내보내대상").accessToken();
+        Meetups.join(client, hostToken, member, meetupId);
+        Long participantId = participantIdOf(hostToken, meetupId);
+
+        List<Integer> statuses = inParallel(repeat(() -> removeStatus(hostToken, participantId)));
+
+        assertThat(statuses.stream().filter(status -> status == 200).count())
+                .describedAs("하나만 성공해야 한다")
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("참가 취소와 내보내기가 겹쳐도 자리가 두 번 열리지 않는다")
+    void cancelAndRemove() throws Exception {
+        String hostToken = Api.signUpActive(client, "kakao-9611", "취소내보내주최").accessToken();
+        Long meetupId = Meetups.create(client, hostToken, request -> {
+            request.put("areaCode", "11545");
+            request.put("placeName", "취소내보내체육관");
+            request.put("slots", List.of(Map.of("minSkillLevel", "BEGINNER", "maxSkillLevel", "D", "capacity", 2)));
+        });
+        String member = Api.signUpActive(client, "kakao-9612", "취소내보내대상").accessToken();
+        Meetups.join(client, hostToken, member, meetupId);
+        Long participantId = participantIdOf(hostToken, meetupId);
+
+        List<Integer> statuses = inParallel(List.of(
+                () -> cancelParticipationStatus(member, meetupId),
+                () -> removeStatus(hostToken, participantId)));
+
+        // 어느 쪽이 이겨도 된다. 보는 것은 **하나만 처리되고 자리가 두 번 열리지 않는 것**이다
+        assertThat(statuses.stream().filter(status -> status == 200).count())
+                .describedAs("둘 다 성공하면 자리가 두 번 열린다. 상태들: %s", statuses)
+                .isEqualTo(1);
+        assertThat(participantCount(hostToken, meetupId)).isEqualTo(0);
+
+        // 자리는 한 칸만 돌아왔다 — 정원 2에 한 명이 있었으니 지금은 2가 맞다
+        Map<?, ?> slot = firstSlot(hostToken, meetupId);
+        assertThat(Integer.parseInt(String.valueOf(slot.get("seatsLeft"))))
+                .describedAs("자리가 두 번 열리면 정원을 넘는다")
+                .isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("같은 판으로 동시에 고치면 하나만 저장된다")
+    void concurrentUpdatesWithSameVersion() throws Exception {
+        String hostToken = Api.signUpActive(client, "kakao-9609", "동시수정주최").accessToken();
+        Long meetupId = Meetups.create(client, hostToken, request -> {
+            request.put("areaCode", "11545");
+            request.put("placeName", "동시수정체육관");
+        });
+
+        List<Integer> statuses = inParallel(List.of(
+                () -> renameStatus(hostToken, meetupId, 0, "첫째가 고친 장소"),
+                () -> renameStatus(hostToken, meetupId, 0, "둘째가 고친 장소")));
+
+        assertThat(statuses.stream().filter(status -> status == 200).count())
+                .describedAs("같은 판을 들고 온 둘 중 하나만 지나간다. 상태들: %s", statuses)
+                .isEqualTo(1);
+        assertThat(statuses).contains(409);
+    }
+
+    @Test
+    @DisplayName("글 취소와 수정이 겹치면 수정의 답과 남은 내용이 어긋나지 않는다")
+    void cancelAndUpdate() throws Exception {
+        String hostToken = Api.signUpActive(client, "kakao-9610", "취소수정주최").accessToken();
+        Long meetupId = Meetups.create(client, hostToken, request -> {
+            request.put("areaCode", "11545");
+            request.put("placeName", "취소수정체육관");
+        });
+
+        List<Integer> statuses = inParallel(List.of(
+                () -> cancelMeetupStatus(hostToken, meetupId),
+                () -> renameStatus(hostToken, meetupId, 0, "취소되는 글")));
+        int updateStatus = statuses.get(1);
+
+        Map<?, ?> detail = client.get()
+                .uri("/api/v1/meetups/{id}", meetupId)
+                .headers(headers -> bearer(headers, hostToken))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody();
+
+        // 어느 쪽이 먼저여도 된다. 보는 것은 **수정의 답과 남은 내용이 맞는지**다.
+        // 수정이 먼저 끝났으면 취소된 글에 새 이름이 남아 있는 것이 맞다 — 고칠 때는 아직 모집 중이었다.
+        // 처음에는 "취소된 글이면 이름이 그대로"라고 적었는데, 그 차례에서 잘못 깨졌다 (2027-01-02).
+        if (updateStatus == 200) {
+            assertThat(detail.get("placeName"))
+                    .describedAs("수정이 200이었으면 그 내용이 남아 있어야 한다")
+                    .isEqualTo("취소되는 글");
+        } else {
+            assertThat(updateStatus)
+                    .describedAs("취소가 먼저였으면 수정은 취소된 글이라고 답해야 한다")
+                    .isEqualTo(409);
+            assertThat(detail.get("placeName"))
+                    .describedAs("막힌 수정의 내용이 남으면 안 된다")
+                    .isEqualTo("취소수정체육관");
+        }
+        assertThat(detail.get("status"))
+                .describedAs("취소는 어느 차례에서도 끝까지 간다")
+                .isEqualTo("CANCELED");
+    }
+
+    private int shrinkStatus(String hostToken, Long meetupId, Long slotId, int capacity) {
+        return client.patch()
+                .uri("/api/v1/meetups/{id}", meetupId)
+                .headers(headers -> bearer(headers, hostToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "version",
+                        0,
+                        "slots",
+                        List.of(Map.of(
+                                "slotId", slotId,
+                                "minSkillLevel", "BEGINNER",
+                                "maxSkillLevel", "D",
+                                "capacity", capacity))))
+                .exchange()
+                .returnResult(String.class)
+                .getStatus()
+                .value();
+    }
+
+    private int renameStatus(String hostToken, Long meetupId, int version, String placeName) {
+        return client.patch()
+                .uri("/api/v1/meetups/{id}", meetupId)
+                .headers(headers -> bearer(headers, hostToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("version", version, "placeName", placeName))
+                .exchange()
+                .returnResult(String.class)
+                .getStatus()
+                .value();
+    }
+
+    private int removeStatus(String hostToken, Long participantId) {
+        return client.post()
+                .uri("/api/v1/participants/{id}/remove", participantId)
+                .headers(headers -> bearer(headers, hostToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("reason", "OTHER"))
+                .exchange()
+                .returnResult(String.class)
+                .getStatus()
+                .value();
+    }
+
+    private Long slotIdOf(String hostToken, Long meetupId) {
+        return Long.valueOf(String.valueOf(firstSlot(hostToken, meetupId).get("slotId")));
+    }
+
+    private int capacityOf(String hostToken, Long meetupId) {
+        return Integer.parseInt(String.valueOf(firstSlot(hostToken, meetupId).get("capacity")));
+    }
+
+    private Map<?, ?> firstSlot(String hostToken, Long meetupId) {
+        Map<?, ?> detail = client.get()
+                .uri("/api/v1/meetups/{id}", meetupId)
+                .headers(headers -> bearer(headers, hostToken))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(Map.class)
+                .returnResult()
+                .getResponseBody();
+        return (Map<?, ?>) ((List<?>) detail.get("slots")).getFirst();
+    }
+
+    private Long participantIdOf(String hostToken, Long meetupId) {
+        List<?> participants = client.get()
+                .uri("/api/v1/meetups/{id}/participants", meetupId)
+                .headers(headers -> bearer(headers, hostToken))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(List.class)
+                .returnResult()
+                .getResponseBody();
+        return Long.valueOf(String.valueOf(((Map<?, ?>) participants.getFirst()).get("participantId")));
+    }
+
     private List<Integer> inParallel(List<Callable<Integer>> actions) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(actions.size());
         CountDownLatch start = new CountDownLatch(1);

@@ -124,6 +124,20 @@ public class Meetup {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /**
+     * 내용을 고칠 때마다 하나씩 오르는 수 (S11).
+     *
+     * <p>두 군데에 쓴다. <b>다른 기기에서 먼저 고친 글을 모르고 덮어쓰지 않게 하고</b>(web R9 ⑥), 글 변경 알림의 중복 방지 값에 들어가
+     * 같은 변경을 두 번 알리지 않게 한다.
+     *
+     * <p>JPA의 {@code @Version}을 쓰지 않는 이유는, 쓰기가 이미 모집 글 행을 잠그고 시작하기 때문이다(ADR 0004). 잠근 뒤에 값을
+     * 견주면 한쪽만 지나가므로 낙관적 잠금이 따로 필요 없고, 충돌을 예외가 아니라 <b>지금 상세를 담은 409</b>로 돌려줄 수 있다.
+     *
+     * <p>마감과 취소는 내용을 고치는 것이 아니므로 올리지 않는다.
+     */
+    @Column(nullable = false)
+    private int version;
+
     protected Meetup() {}
 
     private Meetup(
@@ -189,7 +203,7 @@ public class Meetup {
     public MeetupSlot addSlot(SkillLevel minSkillLevel, SkillLevel maxSkillLevel, int capacity) {
         MeetupSlot slot = new MeetupSlot(this, minSkillLevel, maxSkillLevel, capacity);
         for (MeetupSlot existing : slots) {
-            if (existing.overlaps(slot)) {
+            if (!existing.isHidden() && existing.overlaps(slot)) {
                 throw new IllegalArgumentException(
                         "급수 구간이 겹친다: " + existing.label() + ", " + slot.label());
             }
@@ -223,6 +237,97 @@ public class Meetup {
     /** 종료 시각이 지났는지. 내 모임의 예정과 지난 모임을 가르는 기준이다 (D52). */
     public boolean hasFinished(Instant now) {
         return !now.isBefore(endAt);
+    }
+
+    /**
+     * 내용을 고칠 수 있는 상태인지 (N1).
+     *
+     * <p>마감한 글도 고칠 수 있다 — 마감은 새 신청을 받지 않는 것이고, <b>고쳐도 {@code OPEN}으로 돌아가지 않는다.</b> 취소한 글과
+     * 시작한 글은 고칠 수 없다. 시작 여부를 상태가 아니라 시각으로 보는 이유는 {@link #hasStarted}에 있다.
+     */
+    public void checkEditable(Instant now) {
+        if (status == MeetupStatus.CANCELED) {
+            throw new IllegalStateException("취소된 글이다");
+        }
+        if (hasStarted(now)) {
+            throw new IllegalStateException("이미 시작한 모임이다");
+        }
+    }
+
+    /** 내용이 바뀌었을 때 판을 올린다. */
+    public void bumpVersion() {
+        version++;
+    }
+
+    /** 일시를 바꾼다 (S11). 값의 규칙은 {@code MeetupPolicy}가 먼저 본다. */
+    public void changeSchedule(Instant startAt, Instant endAt) {
+        this.startAt = startAt;
+        this.endAt = endAt;
+    }
+
+    public void changePlace(Area area, String placeName) {
+        this.area = area;
+        this.placeName = placeName;
+    }
+
+    public void changeType(MeetupType type) {
+        this.type = type;
+    }
+
+    public void changeGenderCondition(GenderCondition genderCondition) {
+        this.genderCondition = genderCondition;
+    }
+
+    public void changeMatchTypes(Set<MatchType> matchTypes) {
+        this.matchTypes =
+                matchTypes == null || matchTypes.isEmpty() ? EnumSet.noneOf(MatchType.class) : EnumSet.copyOf(matchTypes);
+    }
+
+    public void changeFeeWon(Integer feeWon) {
+        this.feeWon = feeWon;
+    }
+
+    public void changeDescription(String description) {
+        this.description = description;
+    }
+
+    /**
+     * 구간 하나를 고친다. 고친 뒤 남은 구간끼리 겹치면 되돌릴 수 없으므로 겹침은 부르는 쪽이 먼저 본다.
+     */
+    public void changeSlot(MeetupSlot slot, SkillLevel minSkillLevel, SkillLevel maxSkillLevel, int capacity) {
+        slot.changeTo(minSkillLevel, maxSkillLevel, capacity);
+        sortSlots();
+    }
+
+    /**
+     * 구간을 없앤다 (D57).
+     *
+     * <p>지난 신청이나 참가가 가리키고 있으면 <b>행을 지우지 않고 감춘다.</b> 기록이 가리키는 곳을 잃지 않으면서 주최자는 구간을 없앨 수 있다.
+     * 아무도 가리킨 적이 없으면 행째로 지운다.
+     */
+    public void removeSlot(MeetupSlot slot, boolean referenced) {
+        if (referenced) {
+            slot.hide();
+            return;
+        }
+        slots.remove(slot);
+    }
+
+    /** 확보한 인원을 통째로 바꾼다 (S11). */
+    public void replaceReservedCounts(List<ReservedCount> replacements) {
+        reservedCounts.clear();
+        reservedCounts.addAll(replacements);
+    }
+
+    /** 확보한 인원을 만든다. 통째로 바꿀 때 쓴다. */
+    public ReservedCount newReservedCount(SkillLevel skillLevel, int headCount) {
+        return new ReservedCount(this, skillLevel, headCount);
+    }
+
+    private void sortSlots() {
+        // 시안의 카드처럼 높은 급수 구간을 먼저 보여준다
+        slots.sort(Comparator.comparingInt((MeetupSlot each) -> each.minSkillLevel().order())
+                .reversed());
     }
 
     /** 주최자가 마감한다 (S11). 되돌릴 수 없다. */
@@ -265,14 +370,19 @@ public class Meetup {
         return counts;
     }
 
-    /** 이 급수가 들어갈 수 있는 구간. 없으면 비어 있다. */
+    /** 이 급수가 들어갈 수 있는 구간. 없으면 비어 있다. 감춘 구간은 보지 않는다. */
     public java.util.Optional<MeetupSlot> slotFor(SkillLevel level) {
-        return slots.stream().filter(slot -> slot.covers(level)).findFirst();
+        return slots.stream()
+                .filter(slot -> !slot.isHidden())
+                .filter(slot -> slot.covers(level))
+                .findFirst();
     }
 
     /** 초심을 받는 구간이 있는지. 자리가 찼어도 참이다(B7, D22). */
     public boolean isBeginnerWelcome() {
-        return slots.stream().anyMatch(slot -> slot.covers(SkillLevel.BEGINNER));
+        return slots.stream()
+                .filter(slot -> !slot.isHidden())
+                .anyMatch(slot -> slot.covers(SkillLevel.BEGINNER));
     }
 
     public boolean isHostedBy(Long memberId) {
@@ -335,7 +445,26 @@ public class Meetup {
         return description;
     }
 
+    /**
+     * 지금 쓰는 급수 구간. <b>감춘 구간은 빠지고 높은 급수부터 온다</b> (D57).
+     *
+     * <p>조회와 신청은 모두 이 값을 쓴다. 감춘 구간까지 봐야 하는 곳은 {@link #allSlots()}를 쓴다 — 지금은 글을 고칠 때뿐이다.
+     *
+     * <p><b>읽을 때 정렬하는 이유.</b> 글을 고치며 구간을 더하면 새 행이 뒤에 붙어, 다시 읽었을 때
+     * 데이터베이스가 주는 차례가 급수 차례와 어긋난다. {@code B~A} 하나를 {@code A~A}와 {@code B~B}로
+     * 쪼개면 새 {@code A~A}의 번호가 더 커서 {@code B}가 먼저 나왔다. 넣을 때만 정렬하면 그 차례는
+     * 트랜잭션이 끝나면 사라진다 (2027-01-02에 테스트로 찾음).
+     */
     public List<MeetupSlot> slots() {
+        return slots.stream()
+                .filter(slot -> !slot.isHidden())
+                .sorted(Comparator.comparingInt((MeetupSlot each) -> each.minSkillLevel().order())
+                        .reversed())
+                .toList();
+    }
+
+    /** 감춘 구간까지. 글을 고칠 때 번호로 찾으려면 필요하다. */
+    public List<MeetupSlot> allSlots() {
         return List.copyOf(slots);
     }
 
@@ -345,5 +474,9 @@ public class Meetup {
 
     public Instant createdAt() {
         return createdAt;
+    }
+
+    public int version() {
+        return version;
     }
 }

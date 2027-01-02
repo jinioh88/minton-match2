@@ -5,6 +5,8 @@ import com.minton.match.common.config.MemberJwtAuthenticationConverter;
 import com.minton.match.common.error.BusinessException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import java.time.Instant;
 
 /** 토큰에서 회원 번호를 꺼낸다. */
 public final class CurrentMember {
@@ -48,6 +50,20 @@ public final class CurrentMember {
     private static boolean isMember(Authentication authentication) {
         return authentication.getAuthorities().stream()
                 .anyMatch(authority -> MemberJwtAuthenticationConverter.ROLE_MEMBER.equals(authority.getAuthority()));
+    }
+
+    /**
+     * 지금 쓰는 접근 토큰이 발급된 시각. 토큰이 없으면 {@code null}.
+     *
+     * <p><b>푸시 기기 등록에서만 쓴다.</b> 로그아웃 뒤에 남은 토큰으로 기기가 다시 등록되는 것을 막는다
+     * (app R11 ③, R13 ①). 다른 주소는 토큰이 만료될 때까지 그대로 쓴다.
+     */
+    public static Instant issuedAt() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof JwtAuthenticationToken jwt) {
+            return jwt.getToken().getIssuedAt();
+        }
+        return null;
     }
 
     public static Long id() {

@@ -36,6 +36,9 @@ public class SecurityConfig {
         "/api/v1/auth/token",
         "/api/v1/skill-levels",
         "/api/v1/areas",
+        // 로그인이 저절로 풀린 기기도 자기 등록을 지울 수 있어야 한다 (app R11 ④).
+        // 설치 ID를 아는 것은 그 기기뿐이고, 할 수 있는 일은 알림을 끊는 것뿐이다
+        "/api/v1/devices/unregister",
         "/v3/api-docs/**",
         "/swagger-ui/**",
         "/swagger-ui.html"

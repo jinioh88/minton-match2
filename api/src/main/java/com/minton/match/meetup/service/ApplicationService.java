@@ -40,6 +40,7 @@ public class ApplicationService {
     private final ApplicationRepository applicationRepository;
     private final ParticipantRepository participantRepository;
     private final MemberRepository memberRepository;
+    private final MeetupNotifier notifier;
     private final Clock clock;
 
     public ApplicationService(
@@ -47,11 +48,13 @@ public class ApplicationService {
             ApplicationRepository applicationRepository,
             ParticipantRepository participantRepository,
             MemberRepository memberRepository,
+            MeetupNotifier notifier,
             Clock clock) {
         this.meetupRepository = meetupRepository;
         this.applicationRepository = applicationRepository;
         this.participantRepository = participantRepository;
         this.memberRepository = memberRepository;
+        this.notifier = notifier;
         this.clock = clock;
     }
 
@@ -77,7 +80,11 @@ public class ApplicationService {
         checkNotApplyingTwice(meetupId, memberId);
         checkSeatsLeft(slot);
 
-        return applicationRepository.save(Application.apply(meetup, slot, member, message, now));
+        Application application = applicationRepository.save(Application.apply(meetup, slot, member, message, now));
+        // 저장만 한다. 보내는 것은 발송기가 따로 한다 — 신청이 FCM을 기다리지 않는다
+        applicationRepository.flush();
+        notifier.applicationReceived(application, now);
+        return application;
     }
 
     /** 승인 전에 취소한다 (S07). */
@@ -121,6 +128,7 @@ public class ApplicationService {
 
         application.approve(now);
         participantRepository.save(Participant.fromApproved(application, now));
+        notifier.applicationApproved(application, now);
         return initializeForResponse(application);
     }
 
@@ -135,6 +143,7 @@ public class ApplicationService {
         checkPending(application);
 
         application.reject(now);
+        notifier.applicationRejected(application, now);
         return initializeForResponse(application);
     }
 
@@ -230,7 +239,11 @@ public class ApplicationService {
         }
     }
 
-    /** 같은 글에 두 번 신청할 수 없다. 거절당한 글에는 다시 신청할 수 없다 (D39). */
+    /**
+     * 같은 글에 두 번 신청할 수 없다.
+     *
+     * <p>거절당한 글(D39)과 <b>내보내진 글</b>(N5)에는 다시 신청할 수 없다. 취소했으면 다시 신청할 수 있다(D38).
+     */
     private void checkNotApplyingTwice(Long meetupId, Long memberId) {
         if (participantRepository.existsByMeetupIdAndMemberIdAndStatus(
                 meetupId, memberId, ParticipationStatus.JOINED)) {
@@ -243,6 +256,10 @@ public class ApplicationService {
         if (applicationRepository.existsByMeetupIdAndMemberIdAndStatus(
                 meetupId, memberId, ApplicationStatus.REJECTED)) {
             throw new BusinessException(MeetupErrorCode.APPLICATION_REJECTED);
+        }
+        if (participantRepository.existsByMeetupIdAndMemberIdAndStatus(
+                meetupId, memberId, ParticipationStatus.REMOVED_BY_HOST)) {
+            throw new BusinessException(MeetupErrorCode.REMOVED_BY_HOST);
         }
     }
 

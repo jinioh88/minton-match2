@@ -10,7 +10,11 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import com.minton.match.meetup.domain.RemovalReason;
 import com.minton.match.meetup.service.ApplicationService;
+import com.minton.match.meetup.service.MeetupService;
+import com.minton.match.meetup.service.MeetupUpdateCommand;
+import com.minton.match.meetup.service.ParticipationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -34,6 +38,12 @@ class LockOrderTest {
 
     @Autowired
     private ApplicationService applicationService;
+
+    @Autowired
+    private MeetupService meetupService;
+
+    @Autowired
+    private ParticipationService participationService;
 
     @Test
     @DisplayName("신청은 글 잠금부터 한다")
@@ -131,6 +141,52 @@ class LockOrderTest {
                 .exchange()
                 .expectStatus()
                 .isOk());
+    }
+
+    @Test
+    @DisplayName("글 수정은 글 잠금부터 한다")
+    void update() {
+        Api.Json host = Api.signUpActive(client, "kakao-9213", "잠금수정주최");
+        Long meetupId = Meetups.create(client, host.accessToken(), request -> {
+            request.put("areaCode", "11545");
+            request.put("placeName", "잠금수정체육관");
+        });
+
+        MeetupUpdateCommand command = new MeetupUpdateCommand(
+                0, null, null, null, null, "잠금수정한체육관", null, null, null, null, null, null);
+        assertFirstStatementLocks(() -> meetupService.update(host.memberId(), meetupId, command));
+    }
+
+    @Test
+    @DisplayName("내보내기는 글 잠금부터 한다")
+    void removeParticipant() {
+        Api.Json host = Api.signUpActive(client, "kakao-9214", "잠금내보내주최");
+        Long meetupId = Meetups.create(client, host.accessToken(), request -> {
+            request.put("areaCode", "11545");
+            request.put("placeName", "잠금내보내체육관");
+        });
+        String token = Api.signUpActive(client, "kakao-9215", "잠금내보내대상").accessToken();
+        Meetups.join(client, host.accessToken(), token, meetupId);
+        Long participantId = firstParticipantId(meetupId, host.accessToken());
+
+        // 승인·거절과 같이 서비스를 직접 부른다. 컨트롤러가 트랜잭션 밖에서 먼저 얻는 글 번호 조회를 빼고
+        // 내보내기 트랜잭션만 보려는 것이다
+        assertFirstStatementLocks(() -> participationService.remove(
+                host.memberId(), meetupId, participantId, RemovalReason.OTHER));
+    }
+
+    private Long firstParticipantId(Long meetupId, String hostToken) {
+        List<?> participants = client.get()
+                .uri("/api/v1/meetups/{id}/participants", meetupId)
+                .headers(headers -> bearer(headers, hostToken))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(List.class)
+                .returnResult()
+                .getResponseBody();
+        Map<?, ?> participant = (Map<?, ?>) participants.getFirst();
+        return Long.valueOf(String.valueOf(participant.get("participantId")));
     }
 
     /**

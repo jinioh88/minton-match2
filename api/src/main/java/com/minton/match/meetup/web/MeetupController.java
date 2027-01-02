@@ -9,6 +9,7 @@ import com.minton.match.common.web.CurrentMember;
 import com.minton.match.meetup.domain.Meetup;
 import com.minton.match.meetup.domain.MeetupType;
 import com.minton.match.meetup.error.MeetupErrorCode;
+import com.minton.match.meetup.error.MeetupVersionMismatchException;
 import com.minton.match.meetup.service.MeetupPolicy;
 import com.minton.match.meetup.service.MeetupSearchConditions;
 import com.minton.match.meetup.service.MeetupDetailAssembler;
@@ -20,6 +21,7 @@ import com.minton.match.meetup.web.dto.MeetupCancellationResponse;
 import com.minton.match.meetup.web.dto.MeetupCreateRequest;
 import com.minton.match.meetup.web.dto.MeetupDetailResponse;
 import com.minton.match.meetup.web.dto.MeetupPageResponse;
+import com.minton.match.meetup.web.dto.MeetupUpdateRequest;
 import com.minton.match.member.domain.Member;
 import com.minton.match.member.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -130,6 +133,26 @@ public class MeetupController {
         MeetupViewer viewer = viewer(CurrentMember.idOrNull());
         // 상세 조립이 읽기 트랜잭션을 들고 있다
         return detailAssembler.assemble(meetupId, viewer, CurrentMember.isProfileRequired());
+    }
+
+    @Operation(
+            summary = "모집 글 수정하기 (주최자)",
+            description = "보낸 항목만 바꾼다. 시작 전까지만 고칠 수 있고 마감한 글도 고칠 수 있다 (S11)")
+    @PatchMapping("/{meetupId}")
+    public MeetupDetailResponse update(
+            @PathVariable Long meetupId, @Valid @RequestBody MeetupUpdateRequest request) {
+        if (request.isEmpty()) {
+            throw new BusinessException(CommonErrorCode.INVALID_REQUEST, "바꿀 항목이 없음");
+        }
+        // 여기에는 트랜잭션을 걸지 않는다. 잠금 경합으로 다시 할 때 트랜잭션이 새로 시작해야 한다.
+        Long hostId = CurrentMember.id();
+        try {
+            concurrencyRetry.call("모집 글 수정", () -> meetupService.update(hostId, meetupId, request.toCommand()));
+        } catch (MeetupVersionMismatchException e) {
+            // 쓰기 트랜잭션이 되돌려진 뒤라, 지금 상세를 여기서 만들어 응답에 실어 보낸다 (web R9 ⑥)
+            throw new MeetupVersionConflictException(detailAssembler.assemble(meetupId, viewer(hostId), false));
+        }
+        return detailAssembler.assemble(meetupId, viewer(hostId), false);
     }
 
     @Operation(summary = "마감하기 (주최자)", description = "더 이상 신청을 받지 않는다. 되돌릴 수 없다 (S11)")

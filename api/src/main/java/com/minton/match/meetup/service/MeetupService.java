@@ -42,6 +42,9 @@ public class MeetupService {
     private final ApplicationRepository applicationRepository;
     private final ParticipantRepository participantRepository;
     private final MeetupPolicy policy;
+    private final MeetupUpdater updater;
+    private final MeetupNotifier notifier;
+    private final SeatAlertService seatAlerts;
     private final Clock clock;
 
     public MeetupService(
@@ -51,6 +54,9 @@ public class MeetupService {
             ApplicationRepository applicationRepository,
             ParticipantRepository participantRepository,
             MeetupPolicy policy,
+            MeetupUpdater updater,
+            MeetupNotifier notifier,
+            SeatAlertService seatAlerts,
             Clock clock) {
         this.meetupRepository = meetupRepository;
         this.meetupSearchRepository = meetupSearchRepository;
@@ -58,6 +64,9 @@ public class MeetupService {
         this.applicationRepository = applicationRepository;
         this.participantRepository = participantRepository;
         this.policy = policy;
+        this.updater = updater;
+        this.notifier = notifier;
+        this.seatAlerts = seatAlerts;
         this.clock = clock;
     }
 
@@ -103,7 +112,10 @@ public class MeetupService {
                 now);
         addSlots(meetup, command.slots());
         addReservedMembers(meetup, command.reservedMembers());
-        return meetupRepository.save(meetup);
+        Meetup saved = meetupRepository.save(meetup);
+        // 새 글도 빈자리다 (N11). 받을 사람은 별도 작업이 고른다
+        seatAlerts.seatOpened(saved.id(), now);
+        return saved;
     }
 
     /** 모집 글 하나 (S05, S06). 취소된 글도 상태를 설명할 수 있도록 돌려준다(D31). */
@@ -158,6 +170,40 @@ public class MeetupService {
     }
 
     /**
+     * 주최자가 글을 고친다 (S11의 나머지).
+     *
+     * <p>잠금 경합이 날 수 있으므로 <b>트랜잭션 바깥의 {@code ConcurrencyRetry}를 거쳐 불러야 한다.</b>
+     *
+     * <p><b>첫 조회가 모집 글 행을 잠그는 조회다</b>(ADR 0004). 신청과 참가는 잠근 뒤에 읽는다. 먼저 읽으면
+     * {@code REPEATABLE READ}에서 잠그기 전 시점의 인원을 세게 되어, 인원을 줄이는 수정이 이미 승인된 사람을 보지 못한다.
+     */
+    @Transactional
+    public MeetupUpdateResult update(Long hostId, Long meetupId, MeetupUpdateCommand command) {
+        Instant now = clock.instant();
+        Meetup meetup = lockAsHost(hostId, meetupId);
+        MeetupUpdateResult result = updater.update(meetup, command, now);
+
+        // 일시·동네·장소가 바뀔 때만 알린다 (B4). 참가비와 설명, 인원이 바뀐 것은 화면에서만 보여준다.
+        // 판이 오르지 않았으면(같은 내용 다시 저장) 여기까지 오지 않는다
+        if (!result.notifiableFields().isEmpty()) {
+            List<Application> pending =
+                    applicationRepository.findAllByMeetupIdAndStatus(meetupId, ApplicationStatus.PENDING);
+            List<Participant> joined =
+                    participantRepository.findAllByMeetupIdAndStatus(meetupId, ParticipationStatus.JOINED);
+            notifyAll(
+                    meetup,
+                    pending,
+                    joined,
+                    receiver -> notifier.meetupUpdated(meetup, receiver, result.notifiableFields(), now));
+        }
+        // 구간·성별 조건·동네·일시가 바뀌면 새로 갈 수 있게 된 사람이 있을 수 있다 (N11)
+        if (result.changed() && result.seatConditionsTouched()) {
+            seatAlerts.seatOpened(meetupId, now);
+        }
+        return result;
+    }
+
+    /**
      * 주최자가 마감한다 (S11). <b>되돌릴 수 없다.</b>
      *
      * <p>받아 둔 신청은 그대로 두고 승인할 수 있다(D42). 마감은 새 신청을 받지 않는 것이다.
@@ -200,7 +246,34 @@ public class MeetupService {
         joined.forEach(participant -> participant.cancelByHost(now));
 
         meetup.cancel();
+        // 기다리던 신청자와 참가자 모두에게 알린다 (B4). 같은 사람이 양쪽에 있을 수 있으므로
+        // 중복 방지 값이 회원과 글로 만들어져 한 번만 간다
+        notifyAll(meetup, pending, joined, receiver -> notifier.meetupCanceled(meetup, receiver, now));
         return new CancellationResult(meetup, pending.size(), joined.size());
+    }
+
+    /**
+     * 기다리는 신청자와 참가 중인 사람 모두에게 알린다 (B4).
+     *
+     * <p>같은 사람이 양쪽에 있을 수 있다 — 신청했다가 승인된 뒤 또 신청한 경우다. 중복 방지 값이
+     * {@code 종류:회원:글}이라 두 번 저장되지 않지만, 받을 사람을 한 번만 훑도록 여기서도 겹치지 않게 한다.
+     */
+    private void notifyAll(
+            Meetup meetup,
+            List<Application> pending,
+            List<Participant> joined,
+            java.util.function.Consumer<com.minton.match.member.domain.Member> notify) {
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (Application application : pending) {
+            if (seen.add(application.memberId())) {
+                notify.accept(application.member());
+            }
+        }
+        for (Participant participant : joined) {
+            if (seen.add(participant.memberId())) {
+                notify.accept(participant.member());
+            }
+        }
     }
 
     private Meetup lockAsHost(Long hostId, Long meetupId) {

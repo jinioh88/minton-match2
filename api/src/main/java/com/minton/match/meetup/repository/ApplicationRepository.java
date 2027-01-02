@@ -63,6 +63,9 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     /** 이 글에서 기다리는 신청 모두. 글을 취소할 때 함께 정리한다(D41). */
     List<Application> findAllByMeetupIdAndStatus(Long meetupId, ApplicationStatus status);
 
+    /** 이 구간을 가리키는 신청이 하나라도 있는지. 거절·취소·만료된 기록까지 센다 (D57). */
+    boolean existsBySlotId(Long slotId);
+
     /** 글 번호와 개수 묶음. */
     interface MeetupCount {
         Long getMeetupId();

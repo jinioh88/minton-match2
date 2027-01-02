@@ -14,6 +14,7 @@ import com.minton.match.meetup.domain.Participant;
  * @param application 가장 최근 신청. 없으면 {@code null}
  * @param participation 가장 최근 참가. 없으면 {@code null}
  * @param rejectedBefore 이 글에서 거절당한 적이 있는지. 그러면 다시 신청할 수 없다 (D39)
+ * @param removedBefore 이 글에서 내보내진 적이 있는지. 거절과 같이 다시 신청할 수 없다 (N5)
  * @param pendingApplicationCount 승인을 기다리는 신청 수. <b>주최자에게만</b> 채운다 (A11)
  * @param conflict 같은 시간에 가기로 한 모임. 모집 중인 글을 보는 회원에게만 채운다
  */
@@ -21,10 +22,11 @@ public record MyMeetupState(
         Application application,
         Participant participation,
         boolean rejectedBefore,
+        boolean removedBefore,
         Integer pendingApplicationCount,
         ScheduleConflict conflict) {
 
-    private static final MyMeetupState ANONYMOUS = new MyMeetupState(null, null, false, null, null);
+    private static final MyMeetupState ANONYMOUS = new MyMeetupState(null, null, false, false, null, null);
 
     /** 비회원과 프로필을 끝내지 않은 회원. 더해지는 값이 하나도 없다 (D27). */
     public static MyMeetupState anonymous() {

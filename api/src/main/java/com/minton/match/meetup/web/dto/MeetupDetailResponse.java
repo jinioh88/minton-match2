@@ -20,6 +20,9 @@ import java.util.List;
  *
  * <p>취소된 글은 일시와 장소까지만 보여준다(D31). 급수 구성은 비우고 설명과 주최자는 넣지 않는다.
  * 다만 <b>내 신청과 내 참가는 취소된 글에서도 들어간다</b> — 화면이 "주최자가 취소했어요"를 설명해야 한다.
+ *
+ * <p>{@code version}은 누구에게나 나간다. 주최자가 수정 요청에 그대로 넣어 보내는 값이고(web R9 ⑥), 남이 봐도 해롭지 않다.
+ * {@code reservedMembers}는 <b>주최자 본인에게만</b> 나간다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record MeetupDetailResponse(
@@ -45,7 +48,9 @@ public record MeetupDetailResponse(
         MyApplicationResponse myApplication,
         MyParticipationResponse myParticipation,
         Integer pendingApplicationCount,
-        ScheduleConflictResponse scheduleConflict) {
+        ScheduleConflictResponse scheduleConflict,
+        int version,
+        List<ReservedMemberResponse> reservedMembers) {
 
     public static MeetupDetailResponse of(
             MeetupView view, MeetupViewer viewer, boolean profileRequired, MyMeetupState myState) {
@@ -71,9 +76,11 @@ public record MeetupDetailResponse(
                 canceled ? null : MeetupHostResponse.of(meetup, viewer),
                 MeetupEligibilityResponse.of(view, viewer, profileRequired, myState),
                 meetup.createdAt(),
-                MyApplicationResponse.of(myState.application(), view),
+                MyApplicationResponse.of(myState.application(), myState.participation(), view),
                 MyParticipationResponse.of(myState.participation(), view),
                 myState.pendingApplicationCount(),
-                ScheduleConflictResponse.of(myState.conflict()));
+                ScheduleConflictResponse.of(myState.conflict()),
+                meetup.version(),
+                ReservedMemberResponse.of(meetup, viewer));
     }
 }

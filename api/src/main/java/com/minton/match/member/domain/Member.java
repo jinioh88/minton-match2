@@ -15,6 +15,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -80,6 +81,20 @@ public class Member {
 
     @Column(name = "joined_at", nullable = false)
     private Instant joinedAt;
+
+    /**
+     * 마지막으로 로그아웃한 시각. 로그아웃한 적이 없으면 비어 있다.
+     *
+     * <p><b>푸시 기기 등록에만 쓴다.</b> 접근 토큰은 로그아웃 뒤에도 최대 30분 살아 있어서, 그사이 다른 기기가 다시 등록하면
+     * 로그아웃했는데 알림이 계속 온다(app R11 ③). 그래서 등록할 때 접근 토큰의 발급 시각을 이 값과 견준다.
+     *
+     * <p>갱신 토큰이 남아 있는지만 보는 것으로는 부족하다 — 로그아웃한 뒤 <b>새 휴대전화에서 바로 다시 로그인하면</b>
+     * 갱신 토큰이 생겨서 옛 휴대전화의 접근 토큰으로도 등록이 된다(app R13 ①).
+     *
+     * <p>다른 주소에는 적용하지 않는다. 모든 주소로 넓히는 것은 로그인 정책이 달라지는 일이라 따로 정해야 한다.
+     */
+    @Column(name = "last_logout_at")
+    private Instant lastLogoutAt;
 
     protected Member() {}
 
@@ -215,5 +230,23 @@ public class Member {
 
     public Instant joinedAt() {
         return joinedAt;
+    }
+
+    public void logOut(Instant now) {
+        this.lastLogoutAt = now;
+    }
+
+    /**
+     * 이 시각에 발급된 접근 토큰이 마지막 로그아웃보다 앞서는지.
+     *
+     * <p><b>초보다 짧은 차이는 가리지 못한다.</b> JWT의 발급 시각이 초 단위라, 로그아웃과 같은 초에 발급된 토큰은
+     * 통과한다. 실제로 일어나기 어렵고 일어나도 30분이 아니라 한 번뿐이라 그대로 둔다.
+     */
+    public boolean isTokenFromBeforeLogout(Instant issuedAt) {
+        return lastLogoutAt != null && issuedAt != null && issuedAt.isBefore(lastLogoutAt.truncatedTo(ChronoUnit.SECONDS));
+    }
+
+    public Instant lastLogoutAt() {
+        return lastLogoutAt;
     }
 }

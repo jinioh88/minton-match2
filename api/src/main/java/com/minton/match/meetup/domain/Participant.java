@@ -3,6 +3,7 @@ package com.minton.match.meetup.domain;
 import com.minton.match.common.domain.SkillLevel;
 import com.minton.match.member.domain.Member;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -86,6 +87,24 @@ public class Participant {
     @Column(name = "late_cancellation", nullable = false)
     private boolean lateCancellation;
 
+    /**
+     * 주최자가 고른 내보낸 이유 (C11, N4). 내보낸 참가에만 있다.
+     *
+     * <p><b>내보내진 본인에게도 보여준다.</b> 주최자가 보는 참가자 목록과 본인의 `내 참가`에 같은 값이 들어간다 (web R9 ③).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "removal_reason", length = 20)
+    private RemovalReason removalReason;
+
+    /**
+     * <b>신청할 때의</b> 일시·동네·장소·참가비 (N10).
+     *
+     * <p>승인할 때가 아니라 신청할 때의 값이다. 늦은 취소 예외는 "바뀌기 전에 신청한 사람 모두"에게 적용되고,
+     * 기다리던 신청이 바뀐 뒤에 승인됐어도 같기 때문이다.
+     */
+    @Embedded
+    private MeetupSnapshot appliedSnapshot;
+
     protected Participant() {}
 
     private Participant(Application application, Instant now) {
@@ -99,6 +118,9 @@ public class Participant {
         this.route = ParticipationRoute.APPLICATION;
         this.status = ParticipationStatus.JOINED;
         this.joinedAt = now;
+        this.appliedSnapshot = application.appliedSnapshot() == null
+                ? null
+                : MeetupSnapshot.copyOf(application.appliedSnapshot());
     }
 
     /** 승인된 신청에서 참가 기록을 만든다. */
@@ -126,6 +148,17 @@ public class Participant {
         end(ParticipationStatus.CANCELED_BY_HOST, now);
     }
 
+    /**
+     * 주최자가 이 사람을 내보냈다 (C11, N4, N5).
+     *
+     * <p><b>늦은 취소로도 노쇼로도 기록하지 않는다.</b> 본인이 취소한 것이 아니다(C11). 자리는 다시 열리고, 내보내진 사람은 그 글에
+     * 다시 신청할 수 없다(N5).
+     */
+    public void removeByHost(RemovalReason reason, Instant now) {
+        end(ParticipationStatus.REMOVED_BY_HOST, now);
+        this.removalReason = reason;
+    }
+
     private void end(ParticipationStatus next, Instant now) {
         if (!status.isJoined()) {
             throw new IllegalStateException("참가 중이 아니다: " + status);
@@ -134,9 +167,14 @@ public class Participant {
         this.endedAt = now;
     }
 
-    /** 시작 24시간 전부터면 늦은 취소다 (P4). */
+    /**
+     * 시작 24시간 전부터면 늦은 취소다 (P4).
+     *
+     * <p><b>일시나 장소가 신청한 뒤에 바뀐 모임은 예외다</b>(N3, N10). 내가 신청한 모임과 달라졌으므로 언제 취소해도
+     * 늦은 취소로 남기지 않는다.
+     */
     private boolean isLateCancellation(Instant now) {
-        return !now.isBefore(lateCancellationFrom());
+        return !lateCancellationExempt() && !now.isBefore(lateCancellationFrom());
     }
 
     /** 이 시각부터 취소하면 늦은 취소로 기록된다. 화면이 미리 안내하는 데 쓴다 (D48). */
@@ -194,5 +232,23 @@ public class Participant {
 
     public boolean lateCancellation() {
         return lateCancellation;
+    }
+
+    /** 내보낸 이유. 내보낸 참가가 아니면 {@code null}이다. */
+    public RemovalReason removalReason() {
+        return removalReason;
+    }
+
+    /**
+     * 일시나 장소가 신청한 뒤에 바뀌어 <b>늦은 취소로 기록하지 않는지</b> (N3, N10, N15).
+     *
+     * <p>참가비만 바뀐 것은 해당하지 않고, 원래대로 돌아오면 다시 거짓이다.
+     */
+    public boolean lateCancellationExempt() {
+        return appliedSnapshot != null && appliedSnapshot.exemptsLateCancellation(meetup);
+    }
+
+    public MeetupSnapshot appliedSnapshot() {
+        return appliedSnapshot;
     }
 }

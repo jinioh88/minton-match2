@@ -48,11 +48,45 @@ public enum MeetupErrorCode implements ErrorCode {
     // 참가 취소 (S10)
     PARTICIPATION_NOT_FOUND("참가하고 있지 않아요", HttpStatus.NOT_FOUND),
 
+    // 참가자 내보내기 (C11, N4, N5)
+    PARTICIPANT_NOT_FOUND("참가자를 찾을 수 없어요", HttpStatus.NOT_FOUND),
+    /**
+     * 이미 끝난 참가다 — 상대가 먼저 취소했거나 이미 내보냈다.
+     *
+     * <p>답을 놓쳐 다시 보냈을 때도 이 코드가 난다. 정말 내보내졌는지는 참가자 보기에서 그 번호의 상태로 확인한다 (app R10 ④).
+     */
+    PARTICIPANT_NOT_JOINED("이미 참가가 끝난 사람이에요", HttpStatus.CONFLICT),
+    /** 내보내진 사람은 그 글에 다시 신청할 수 없다 (N5). 거절과 나란한 값이다 (D39). */
+    REMOVED_BY_HOST("주최자가 참가를 취소한 모임이에요", HttpStatus.CONFLICT),
+
     // 마감과 취소 (S11)
     MEETUP_NOT_OPEN("모집이 끝난 모임이에요", HttpStatus.CONFLICT),
     MEETUP_CANCELED("취소된 모임이에요", HttpStatus.CONFLICT),
     MEETUP_ALREADY_CANCELED("이미 취소한 모임이에요", HttpStatus.CONFLICT),
-    MEETUP_ALREADY_STARTED("이미 시작한 모임이에요", HttpStatus.CONFLICT);
+    MEETUP_ALREADY_STARTED("이미 시작한 모임이에요", HttpStatus.CONFLICT),
+
+    // 글 수정 (S11의 나머지, N1·N2)
+    /**
+     * 그사이 다른 기기나 웹에서 먼저 고쳤다 (web R9 ⑥).
+     *
+     * <p>응답에 <b>지금 상세</b>를 함께 담아 화면이 다시 채울 수 있게 한다. 형식이 달라 별도 예외를 쓴다.
+     */
+    MEETUP_VERSION_MISMATCH("그사이 모집 글이 바뀌었어요", HttpStatus.CONFLICT),
+    /**
+     * 기다리는 신청자나 참가자가 있는 구간을 지우려 했다 (N2).
+     *
+     * <p>문구에 <b>실제 급수</b>를 채워 보낸다. 고정 문구로는 어느 구간이 왜 막혔는지 알 수 없다 (app R10 ⑤).
+     */
+    SLOT_IN_USE("이 구간에 기다리는 신청자나 참가자가 있어요", HttpStatus.CONFLICT),
+    /** 구간의 급수 범위를 좁혀 그 구간의 신청이나 참가가 밖으로 나간다 (N2). 문구에 실제 급수를 채운다. */
+    SLOT_RANGE_EXCLUDES_MEMBERS("이 구간에 맞지 않게 되는 사람이 있어요", HttpStatus.CONFLICT),
+    /** 인원을 이미 승인한 사람보다 적게 하려 했다 (N2). 문구에 실제 인원을 채운다. */
+    SLOT_CAPACITY_BELOW_TAKEN("이미 승인한 사람보다 적게 줄일 수 없어요", HttpStatus.CONFLICT),
+    /** 성별 조건을 좁혀 신청자나 참가자가 벗어난다 (N2). */
+    GENDER_CONDITION_EXCLUDES_MEMBERS(
+            "신청자나 참가자 가운데 조건에 맞지 않는 사람이 있어요", HttpStatus.CONFLICT),
+    /** 그 글의 구간이 아닌 번호를 보냈다. */
+    SLOT_NOT_FOUND("고칠 급수 구간을 찾을 수 없어요", HttpStatus.BAD_REQUEST);
 
     private final String message;
     private final HttpStatus status;

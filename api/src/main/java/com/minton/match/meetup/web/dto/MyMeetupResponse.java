@@ -25,7 +25,7 @@ public record MyMeetupResponse(
         return new MyMeetupResponse(
                 MeetupCardResponse.of(item.view(), viewer),
                 item.roles(),
-                MyApplicationResponse.of(item.application(), item.view()),
+                MyApplicationResponse.of(item.application(), item.participation(), item.view()),
                 MyParticipationResponse.of(item.participation(), item.view()),
                 item.pendingApplicationCount());
     }

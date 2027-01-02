@@ -36,7 +36,9 @@ public record MeetupEligibilityResponse(boolean applicable, Reason reason) {
         /** 이미 참가하고 있다 */
         ALREADY_PARTICIPATING,
         /** 주최자가 받지 않았다. 그 글에는 다시 신청할 수 없다 (D39) */
-        APPLICATION_REJECTED
+        APPLICATION_REJECTED,
+        /** 주최자가 내보냈다. 거절과 같이 다시 신청할 수 없다 (N5) */
+        REMOVED_BY_HOST
     }
 
     public static MeetupEligibilityResponse of(
@@ -74,6 +76,9 @@ public record MeetupEligibilityResponse(boolean applicable, Reason reason) {
         }
         if (myState.rejectedBefore()) {
             return Reason.APPLICATION_REJECTED;
+        }
+        if (myState.removedBefore()) {
+            return Reason.REMOVED_BY_HOST;
         }
         if (!viewer.hasSkillLevel()) {
             return Reason.PROFILE_REQUIRED;

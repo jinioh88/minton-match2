@@ -38,5 +38,15 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Query("delete from RefreshToken t where t.tokenHash = :tokenHash")
     int deleteByTokenHash(@Param("tokenHash") String tokenHash);
 
-    void deleteAllByMemberId(Long memberId);
+    /**
+     * 그 회원의 갱신 토큰을 모두 지운다. <b>조건으로 한 번에 지운다.</b>
+     *
+     * <p>이름으로 만들어지는 {@code deleteAllBy...}는 행을 읽은 뒤 하나씩 지워, <b>로그아웃 두 번이 겹치면
+     * 한쪽이 통째로 되돌려진다.</b> 그러면 갱신 토큰이 계속 쓰인다 (2027-01-02에 공통 세션이 찾음).
+     *
+     * @return 지운 수. 0이어도 성공이다
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from RefreshToken t where t.memberId = :memberId")
+    int deleteAllByMemberId(@Param("memberId") Long memberId);
 }

@@ -39,6 +39,18 @@ public interface ParticipantRepository extends JpaRepository<Participant, Long> 
 
     List<Participant> findAllByMeetupIdAndStatus(Long meetupId, ParticipationStatus status);
 
+    /** 이 구간을 가리키는 참가가 하나라도 있는지. 취소된 기록까지 센다 (D57). */
+    boolean existsBySlotId(Long slotId);
+
+    /**
+     * 이 참가가 달린 글의 번호만 읽는다.
+     *
+     * <p>내보내기가 잠글 글을 찾는 데 쓴다. <b>반드시 별도 트랜잭션에서 불러야 한다</b>
+     * ({@link com.minton.match.meetup.service.ParticipantLookup}). 이유는 그쪽에 적었다.
+     */
+    @Query("select p.meetupId from Participant p where p.id = :participantId")
+    Optional<Long> findMeetupId(@Param("participantId") Long participantId);
+
     /** 참가 중인 사람들의 급수. 급수 구성(B9)에 더한다. */
     @Query("select p.skillLevel as skillLevel, p.meetupId as meetupId, count(p) as count from Participant p"
             + " where p.meetupId in :meetupIds and p.status = :status group by p.meetupId, p.skillLevel")

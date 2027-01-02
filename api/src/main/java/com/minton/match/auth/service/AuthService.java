@@ -13,6 +13,7 @@ import com.minton.match.common.error.BusinessException;
 import com.minton.match.common.error.CommonErrorCode;
 import com.minton.match.member.domain.Member;
 import com.minton.match.member.repository.MemberRepository;
+import com.minton.match.notification.service.DeviceService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
@@ -30,6 +31,7 @@ public class AuthService {
     private final TermsAgreementRepository termsAgreementRepository;
     private final AccessTokenService accessTokenService;
     private final RefreshTokenService refreshTokenService;
+    private final DeviceService deviceService;
     private final Clock clock;
 
     public AuthService(
@@ -39,6 +41,7 @@ public class AuthService {
             TermsAgreementRepository termsAgreementRepository,
             AccessTokenService accessTokenService,
             RefreshTokenService refreshTokenService,
+            DeviceService deviceService,
             Clock clock) {
         this.socialVerifiers = socialVerifiers;
         this.socialAccountRepository = socialAccountRepository;
@@ -46,6 +49,7 @@ public class AuthService {
         this.termsAgreementRepository = termsAgreementRepository;
         this.accessTokenService = accessTokenService;
         this.refreshTokenService = refreshTokenService;
+        this.deviceService = deviceService;
         this.clock = clock;
     }
 
@@ -119,9 +123,24 @@ public class AuthService {
         return issueTokens(member, now);
     }
 
+    /**
+     * 로그아웃한다. <b>모든 기기에서 로그아웃된다.</b>
+     *
+     * <p>푸시 기기 등록도 모두 지운다 (app R11 ③, D38). 로그아웃하고도 알림이 오면 안 되기 때문이다.
+     *
+     * <p>로그아웃 시각을 회원에 남기는 이유는 <b>접근 토큰이 최대 30분 더 살아 있어서다.</b> 그사이 그 토큰으로
+     * 기기를 다시 등록하면 알림이 계속 온다. 등록할 때 토큰의 발급 시각을 이 값과 견줘 막는다 (app R13 ①).
+     */
     @Transactional
     public void logout(Long memberId) {
+        // 잠금이 이 트랜잭션의 첫 조회여야 한다 (ADR 0004). 기기 등록도 같은 행을 잠그므로,
+        // 등록이 마지막 로그아웃 시각을 읽은 뒤 로그아웃이 끝나 기기가 남는 일이 없다
+        Member member = memberRepository
+                .findByIdForUpdate(memberId)
+                .orElseThrow(() -> new BusinessException(AuthErrorCode.UNAUTHORIZED, "없는 회원"));
+        member.logOut(clock.instant());
         refreshTokenService.revokeAll(memberId);
+        deviceService.forgetAllOf(memberId);
     }
 
     private Tokens issueTokens(Member member, Instant now) {

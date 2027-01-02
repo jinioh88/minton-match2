@@ -83,6 +83,19 @@ public interface MeetupRepository extends JpaRepository<Meetup, Long> {
             @Param("endAt") Instant endAt,
             @Param("now") Instant now);
 
+    /**
+     * 이 사이에 시작하는 글. 취소된 글은 뺀다.
+     *
+     * <p>모임 전 안내(N6)가 보낼 후보를 고르는 데 쓴다. 안내 시각은 글마다 `시작 전날 저녁 8시`라 조건으로
+     * 적을 수 없어, <b>넉넉한 범위로 후보를 읽고 나서 자바에서 가린다.</b> 시작까지 가장 먼 경우가 28시간이다
+     * (전날 20시에 안내하고 다음 날 23시 30분에 시작).
+     */
+    @Query("select m from Meetup m"
+            + " where m.startAt > :from and m.startAt <= :to"
+            + " and m.status <> com.minton.match.meetup.domain.MeetupStatus.CANCELED"
+            + " order by m.startAt asc")
+    List<Meetup> findStartingBetween(@Param("from") Instant from, @Param("to") Instant to);
+
     /** 시작 시각이 지난 모집 중인 글을 한 번에 마감한다. */
     @Modifying(clearAutomatically = true)
     @Query("update Meetup m set m.status = com.minton.match.meetup.domain.MeetupStatus.CLOSED"

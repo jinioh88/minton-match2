@@ -2,6 +2,7 @@ package com.minton.match.meetup.service;
 
 import com.minton.match.meetup.domain.ApplicationStatus;
 import com.minton.match.meetup.domain.Meetup;
+import com.minton.match.meetup.domain.ParticipationStatus;
 import com.minton.match.meetup.repository.ApplicationRepository;
 import com.minton.match.meetup.repository.MeetupRepository;
 import com.minton.match.meetup.repository.ParticipantRepository;
@@ -48,6 +49,8 @@ public class MyMeetupStateService {
                         .orElse(null),
                 applicationRepository.existsByMeetupIdAndMemberIdAndStatus(
                         meetupId, memberId, ApplicationStatus.REJECTED),
+                participantRepository.existsByMeetupIdAndMemberIdAndStatus(
+                        meetupId, memberId, ParticipationStatus.REMOVED_BY_HOST),
                 meetup.isHostedBy(memberId)
                         ? applicationRepository.countByMeetupIdAndStatus(meetupId, ApplicationStatus.PENDING)
                         : null,

@@ -10,3 +10,9 @@ auth:
 social:
   kakao:
     app-id: 123456
+
+# 알림을 저장할 때마다 딴 스레드로 발송기를 깨우면, 시각을 고정해 둔 테스트가 그때그때 달라진다.
+# 정기 실행을 끄는 것과 같은 이유다. 깨우는 길은 NotificationWakeTest에서 따로 켜 본다.
+app:
+  notification:
+    wake-on-commit: false

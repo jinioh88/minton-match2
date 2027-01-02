@@ -2,16 +2,20 @@ openapi: 3.1.0
 
 info:
   title: minton-match API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     배드민턴 매칭 서비스 API.
 
-    **상태: 구현 완료 (2027-01-01).** 아래 범위는 백엔드에 구현되어 있고 자동 테스트로 확인했다.
+    **상태: 구현 완료 (2027-01-02).** 아래 범위는 백엔드에 구현되어 있고 자동 테스트로 확인했다.
 
     들어 있는 범위는 S01 일부(카카오 가입과 로그인), S02(프로필),
     S03~S06(모집 글 올리기, 찾기, 상세, 공유),
-    S07·S08(신청과 승인), S10(참가 취소), S11 일부(마감과 취소), S12(내 모임)다.
+    S07·S08(신청과 승인), S10(참가 취소), S11(글 수정, 마감, 취소), S12(내 모임),
+    C11(참가자 내보내기), S13(푸시 알림), S14(빈자리 알림)이다.
     네이버, 구글, Apple, Facebook은 다음 주 이후에 추가한다.
+
+    **푸시 알림은 HTTP 주소가 둘뿐이다**(기기 등록과 등록 지우기). 앱이 FCM으로 받는 값은
+    `PushMessage`에 적어 두었다 — 응답이 아니지만 앱이 그 값으로 화면을 정한다.
 
     ## 규칙
 
@@ -73,6 +77,8 @@ tags:
     description: 신청과 승인 (S07, S08)
   - name: participation
     description: 참가와 참가 취소 (S10)
+  - name: device
+    description: 푸시 받을 기기 (S13, S14)
   - name: reference
     description: 급수와 동네처럼 앱이 화면에 쓰는 고정 목록
 
@@ -807,6 +813,135 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
 
+    patch:
+      tags: [meetup]
+      summary: 모집 글 수정하기 (주최자)
+      description: |
+        주최자가 글을 고친다 (S11의 나머지, B4).
+
+        **언제 고칠 수 있나 (N1)**
+
+        - 시작 전까지. 시작 시각이 지나면 `409 MEETUP_ALREADY_STARTED`
+        - 마감한 글(`CLOSED`)도 고칠 수 있다. **고쳐도 `OPEN`으로 돌아가지 않는다**
+        - 취소한 글(`CANCELED`)은 고칠 수 없다. `409 MEETUP_CANCELED`
+        - 글을 올릴 때의 규칙을 똑같이 본다: 30분 단위, 종료가 시작보다 늦고 최대 12시간, 60일 안,
+          서울·고양시, 구간 겹침 금지, 같은 시각·동네·장소에 내 다른 글이 없을 것(D35).
+          **새 시작 시각은 지금보다 뒤여야 한다**
+        - 모집 중인 글 10개 제한(B12)은 보지 않는다. 글이 늘지 않기 때문이다
+
+        **보낸 항목만 바꾼다.** `PATCH /members/me/profile`과 같다.
+        항목을 보내지 않으면 그대로 두고, `null`을 보내면 지운다(`feeWon`, `description`만).
+        `version` 말고 아무 항목도 보내지 않으면 `400`이다.
+
+        **신청자나 참가자가 있을 때 (N2)**
+
+        기다리는 신청(`PENDING`)과 참가 중(`JOINED`)인 사람이 조건에서 벗어나는 변경은 막는다.
+        `message`에 **실제 급수와 인원을 채워** 화면에 그대로 보여줄 수 있는 문구로 담는다.
+
+        | 막는 변경 | 코드 |
+        |---|---|
+        | **기다리는 신청자나 참가자가 있는** 구간을 지움 | `SLOT_IN_USE` |
+        | 구간의 급수 범위를 좁혀 그 구간의 신청·참가가 밖으로 나감 | `SLOT_RANGE_EXCLUDES_MEMBERS` |
+        | 구간의 인원을 승인한 사람 수보다 적게 함 | `SLOT_CAPACITY_BELOW_TAKEN` |
+        | 성별 조건을 좁혀 신청자나 참가자가 벗어남 | `GENDER_CONDITION_EXCLUDES_MEMBERS` |
+
+        **급수는 신청할 때의 급수로 본다** (D51). 구간이 그 급수로 정해졌기 때문이다.
+
+        **거절·취소·만료된 신청만 남은 구간은 지울 수 있다.** N2가 막는 것은 기다리는 신청자와
+        참가자뿐이다. 다만 그 지난 기록들이 구간을 가리키고 있으므로, 서버는 행을 지우지 않고
+        **감춘다.** 감춘 구간은 `slots`와 급수 구성에서 빠지고 새 신청을 받지 않지만, 지난 기록은
+        그대로 그 구간을 가리킨다.
+
+        그래서 **`myApplication.slot`이나 `ParticipantView.slot`의 `slotId`가 `slots`에 없을 수 있다.**
+        `slots`에서 같은 번호를 찾아 쓰는 화면은 **못 찾는 경우를 다뤄야 하고**, 그때는 끼워 넣은
+        `slot` 값을 그대로 쓰면 된다.
+
+        **동시에 들어오는 요청 (ADR 0004)**
+
+        수정도 다른 쓰기와 똑같이 **모집 글 행을 잠그는 조회로 트랜잭션을 시작한다.**
+        그래야 승인과 수정이 겹쳐도 승인된 인원을 옛 값으로 보지 않는다.
+        잠금 경합이 나면 서버가 몇 번 다시 해 보고, 그래도 안 되면 `503 SERVICE_BUSY`다.
+
+        **다른 기기에서 먼저 고친 글**
+
+        요청에 `version`이 **필수**다. 상세에서 받은 값을 그대로 보낸다.
+
+        | 경우 | 결과 |
+        |---|---|
+        | `version`이 지금과 같다 | 바뀐 항목만 반영하고 `version`을 하나 올린다 |
+        | `version`이 같고 바뀐 내용이 없다 | `200`. **저장하지 않고 `version`도 올리지 않는다** |
+        | `version`이 다른데 **보낸 항목이 모두 지금 값과 같다** | `200`. 내가 보낸 수정이 이미 적용된 것으로 본다 |
+        | `version`이 다르고 값도 다르다 | `409 MEETUP_VERSION_MISMATCH`. 응답에 지금 상세를 담는다 |
+
+        **`version`이 어긋났을 때는 `SLOT_NOT_FOUND`가 나지 않는다.** 그사이 지워진 구간을 보냈을 수
+        있으므로 판 어긋남으로 답한다. 판이 맞는데 없는 번호를 보낸 것은 부르는 쪽의 잘못이라
+        `400 SLOT_NOT_FOUND`다.
+
+        세 번째 줄이 **답을 놓친 뒤 같은 내용을 다시 보내는 경우**다. 저장은 됐는데 응답을 받지 못해
+        다시 보내면, 그사이 내 수정으로 `version`이 올라가 있다. 보낸 값이 지금 값과 모두 같으면
+        덮어쓸 것이 없으므로 성공으로 답한다.
+
+        **같은 값인지 볼 때 `slots`는 `slotId`를 보지 않는다.** 가장 낮은 급수, 가장 높은 급수, 인원
+        세 가지만 견준다. 구간을 새로 더한 수정의 답을 놓치면 다시 보내는 구간에 `slotId`가 없는데
+        서버에는 이미 번호가 생겨 있다. 번호까지 견주면 같은 내용인데도 충돌로 답하게 된다.
+        **구간은 서로 겹칠 수 없으므로 급수 범위가 같은 구간은 하나뿐이고**, 번호를 빼고 견주어도
+        엉뚱한 구간과 짝지어지지 않는다.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/MeetupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetupUpdateRequest'
+      responses:
+        '200':
+          description: 고쳤다. 주최자가 보는 상세를 그대로 돌려준다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetupDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 내가 올린 글이 아니다 (`NOT_HOST`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: 없는 모집 글이다 (`MEETUP_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: |
+            고칠 수 없는 글이거나(`MEETUP_ALREADY_STARTED`, `MEETUP_CANCELED`),
+            N2에 걸렸거나(`SLOT_IN_USE`, `SLOT_RANGE_EXCLUDES_MEMBERS`,
+            `SLOT_CAPACITY_BELOW_TAKEN`, `GENDER_CONDITION_EXCLUDES_MEMBERS`),
+            같은 시각·동네·장소에 내 다른 글이 있거나(`MEETUP_DUPLICATED`),
+            그사이 다른 기기에서 고쳤다(`MEETUP_VERSION_MISMATCH`).
+
+            `MEETUP_VERSION_MISMATCH`이면 `meetup`에 지금 상세가 들어간다. 화면은 그것으로 다시 채운다.
+            `MEETUP_DUPLICATED`이면 `meetupId`에 먼저 올라간 글의 번호가 들어간다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetupUpdateConflictError'
+        '503':
+          description: |
+            같은 글에 쓰기가 몰려 잠깐 처리하지 못했다 (`SERVICE_BUSY`).
+            **아무것도 처리되지 않았다.** 같은 요청을 다시 보내면 된다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
   /api/v1/meetups/{meetupId}/applications:
     post:
       tags: [application]
@@ -1210,6 +1345,167 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiErrorResponse'
 
+  /api/v1/members/me/devices:
+    post:
+      tags: [device]
+      summary: 푸시 받을 기기 등록하기
+      description: |
+        앱이 **Firebase 설치 ID(FID)**를 등록한다 (S13).
+
+        **등록 토큰이 아니라 설치 ID다.** FCM은 등록 토큰 대신 설치 ID를 보낼 대상으로 쓰고,
+        HTTP v1의 `token`과 Admin SDK의 `Message.setToken`은 더는 권하지 않는다
+        ([마이그레이션 문서](https://firebase.google.com/docs/cloud-messaging/migrate/tokens-to-fids),
+        Java Admin SDK 9.10.0에서 deprecated). 서버는 `fid`/`fids`로 보낸다.
+        새로 만드는 서비스이므로 **설치 ID만 쓰고 등록 토큰과 섞지 않는다.**
+
+        - **같은 설치 ID를 다시 보내면 갱신한다** (`200`). 처음이면 `201`. 앱은 켤 때마다 보내도 된다
+        - 설치 ID 하나는 **한 회원에게만** 달린다. 다른 회원이 등록하면 **앞사람의 등록을 지운다.**
+          기기를 빌려주거나 계정을 바꿔 로그인한 경우다
+        - **로그아웃하면 그 회원의 기기를 모두 지운다**
+        - **마지막 로그아웃보다 먼저 발급된 접근 토큰은 받지 않는다.** `401 LOGGED_OUT`.
+          접근 토큰은 로그아웃 뒤에도 최대 30분 살아 있어서, 그사이 다른 기기가 다시 등록하면
+          로그아웃했는데 알림이 계속 온다. 그래서 회원마다 마지막 로그아웃 시각을 두고, 접근 토큰의
+          발급 시각(`iat`)이 그보다 앞서면 거절한다.
+
+          "유효한 갱신 토큰이 하나라도 있는지"로 보면 **틈이 남는다** — 로그아웃한 뒤 새 휴대전화에서
+          바로 다시 로그인하면 갱신 토큰이 생겨서, 옛 휴대전화의 30분짜리 접근 토큰으로도 등록이 된다.
+
+          **`LOGGED_OUT`은 기기 등록에만 적용한다.** 다른 주소는 지금처럼 접근 토큰이 만료될 때까지
+          쓸 수 있다. 초보다 짧은 차이는 가리지 못한다 — 로그아웃과 같은 초에 발급된 토큰은 통과한다
+        - 한 회원이 등록할 수 있는 기기는 **10개까지**다. 넘으면 오래 갱신되지 않은 것부터 지운다
+
+        iPhone은 Firebase에 APNs 인증 키를 올려야 실제로 도착한다. 유료 가입이 필요해
+        2027-W02에는 Android에서만 확인하지만 **서버와 명세는 두 운영체제를 모두 담는다.**
+
+        **응답에 본문이 없다.** 등록 결과는 상태 코드로만 알린다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRegisterRequest'
+      responses:
+        '200':
+          description: 이미 등록된 기기를 갱신했다
+        '201':
+          description: 등록했다
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: |
+            토큰이 없거나 만료됐거나(`UNAUTHORIZED`),
+            **로그아웃한 회원의 접근 토큰이다**(`LOGGED_OUT`).
+            `LOGGED_OUT`이면 앱은 다시 로그인한 뒤에 등록한다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/devices/unregister:
+    post:
+      tags: [device]
+      summary: 기기 등록 지우기
+      description: |
+        이 기기로 알림이 오지 않게 한다 (S13).
+
+        **토큰을 붙이지 않는다.** 로그인이 저절로 풀린 기기가 자기 등록을 지울 수 있어야 하기
+        때문이다. 설치 ID를 아는 것은 그 기기뿐이고, 할 수 있는 일은 **알림을 끊는 것뿐**이라
+        다른 사람의 정보를 읽거나 바꾸지 못한다.
+
+        토큰을 붙여도 되지만 **망가진 토큰을 붙이면 `401`이다.** 앱은 토큰을 아예 붙이지 않는 쪽이 안전하다 —
+        로그인이 풀린 기기에서 부르는 주소라 들고 있는 토큰이 이미 쓸 수 없는 것일 수 있다.
+
+        - 등록이 없어도 `204`다. 여러 번 불러도 같다
+        - 로그아웃은 어차피 그 회원의 기기를 모두 지우므로, 보통은 부를 필요가 없다
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceUnregisterRequest'
+      responses:
+        '204':
+          description: 지웠다. 등록이 없었어도 같다
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/participants/{participantId}/remove:
+    post:
+      tags: [participation]
+      summary: 참가자 내보내기 (주최자)
+      description: |
+        주최자가 이유를 골라 참가자를 내보낸다 (C11, N4, N5).
+
+        - **시작 전까지만** 할 수 있다 (N5). 시작했으면 `409 MEETUP_ALREADY_STARTED`
+        - **마감한 글에서도 할 수 있다.** 마감은 새 신청을 받지 않는 것이다
+        - 취소한 글에서는 할 수 없다. `409 MEETUP_CANCELED`
+        - 이유는 반드시 고른다. 내보내진 사람에게도 **고른 이유를 보여준다** (N4).
+          본인은 `myParticipation.removalReason`으로 받는다
+        - **자리가 다시 열린다.** 상대의 취소·노쇼 기록에는 남기지 않는다 (C11)
+        - 내보내진 사람은 **그 글에 다시 신청할 수 없다** (N5). 거절과 같다.
+          상세의 `myEligibility.reason`이 `REMOVED_BY_HOST`가 되고 신청은 `409 REMOVED_BY_HOST`다
+        - **되돌릴 수 없다.** 같은 사람을 다시 들이려면 그 사람이 다시 신청해야 하는데 막혀 있으므로,
+          화면이 먼저 확인해야 한다
+
+        주소를 참가 밑에 둔 이유는 승인·거절과 같다 — 내보낼 때는 참가 번호만 있으면 된다.
+        **글 번호는 서버가 참가 번호로 먼저 찾고**, 본 트랜잭션은 다른 쓰기와 똑같이 모집 글 행을
+        잠그는 조회로 시작한다 (ADR 0004).
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ParticipantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParticipantRemoveRequest'
+      responses:
+        '200':
+          description: 내보냈다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemovalResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: 내가 올린 글의 참가가 아니다 (`NOT_HOST`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '404':
+          description: 없는 참가다 (`PARTICIPANT_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '409':
+          description: |
+            이미 끝난 참가이거나(`PARTICIPANT_NOT_JOINED` — 상대가 먼저 취소했거나 이미 내보냈다),
+            시작한 모임이거나(`MEETUP_ALREADY_STARTED`), 취소된 글이다(`MEETUP_CANCELED`).
+
+            **답을 놓쳐 다시 보냈을 때도 `PARTICIPANT_NOT_JOINED`가 나온다.** 정말 내보내졌는지는
+            참가자 보기(`includeCanceled=true`)에서 그 `participantId`의 `status`로 확인한다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+        '503':
+          description: 같은 글에 쓰기가 몰렸다 (`SERVICE_BUSY`). 아무것도 처리되지 않았다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiErrorResponse'
+
   /api/v1/members/me/meetups:
     get:
       tags: [member]
@@ -1294,6 +1590,13 @@ components:
         format: int64
     ApplicationId:
       name: applicationId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ParticipantId:
+      name: participantId
       in: path
       required: true
       schema:
@@ -1842,6 +2145,242 @@ components:
           type: [string, 'null']
           maxLength: 500
 
+    MeetupUpdateRequest:
+      type: object
+      description: |
+        모집 글 수정 (S11의 나머지). 보낸 항목만 바꾼다.
+
+        - 보내지 않음: 그대로 둔다
+        - `null`: 지운다 (`feeWon`, `description`만)
+
+        `version` 말고 아무 항목도 보내지 않으면 `400`이다.
+      required: [version]
+      minProperties: 2
+      properties:
+        version:
+          type: integer
+          description: |
+            상세에서 받은 `version`을 그대로 보낸다. **필수다.**
+            다른 기기에서 먼저 고친 글을 모르고 덮어쓰지 않게 한다.
+          minimum: 0
+        type:
+          $ref: '#/components/schemas/MeetupType'
+        startAt:
+          type: string
+          format: date-time
+          description: 분은 한국 시간으로 `00` 또는 `30`. **지금보다 뒤여야 하고** 60일 안이어야 한다
+        endAt:
+          type: string
+          format: date-time
+          description: 시작보다 늦고 최대 12시간
+        areaCode:
+          $ref: '#/components/schemas/AreaCode'
+        placeName:
+          $ref: '#/components/schemas/PlaceName'
+        slots:
+          type: array
+          description: |
+            **보내면 구간 전체를 이 목록으로 맞춘다.** 고칠 구간만 보내는 것이 아니다.
+
+            - `slotId`가 있으면 그 구간을 고친다
+            - `slotId`가 없으면 새 구간을 더한다
+            - 목록에 없는 기존 구간은 **없앤다.** 기다리는 신청자나 참가자가 있으면 `SLOT_IN_USE`.
+              지난 기록만 남은 구간은 지워지는 대신 감춰진다
+
+            구간을 지우고 새로 만들지 않고 `slotId`를 그대로 두는 이유는, 신청과 참가가 구간을
+            가리키고 있어서다. 고친 구간의 `slotId`는 바뀌지 않으므로 화면이 가리키던 구간을 잃지 않는다.
+          minItems: 1
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/MeetupSlotUpdate'
+        reservedMembers:
+          type: array
+          description: |
+            보내면 **전체를 이 목록으로 맞춘다.** 빈 배열을 보내면 모두 지운다.
+            지금 값은 상세의 `reservedMembers`에 있다 (주최자에게만 들어간다).
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/ReservedMemberCount'
+        genderCondition:
+          $ref: '#/components/schemas/GenderCondition'
+        matchTypes:
+          type: array
+          description: 보내면 전체를 맞춘다. 빈 배열은 정하지 않은 것이다
+          maxItems: 4
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/MatchType'
+        feeWon:
+          description: '`0`은 무료, `null`은 적지 않은 것이다 (D21)'
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 100000
+        description:
+          type: [string, 'null']
+          maxLength: 500
+
+    MeetupSlotUpdate:
+      type: object
+      description: 수정할 때의 급수 구간 하나. `slotId`만 더해진 `MeetupSlotRequest`다
+      required: [minSkillLevel, maxSkillLevel, capacity]
+      properties:
+        slotId:
+          description: |
+            고칠 구간의 번호. **없으면 새 구간이다.**
+
+            그 글의 구간이 아니거나 이미 감춰진 번호를 보내면 `400 SLOT_NOT_FOUND`다.
+            **단 `version`이 어긋나 있으면 `409 MEETUP_VERSION_MISMATCH`가 먼저다** —
+            그사이 다른 기기가 지운 구간일 수 있고, 그때 화면에 필요한 것은 지금 글이다.
+          type: [integer, 'null']
+          format: int64
+        minSkillLevel:
+          $ref: '#/components/schemas/SkillLevel'
+        maxSkillLevel:
+          $ref: '#/components/schemas/SkillLevel'
+        capacity:
+          type: integer
+          description: |
+            **승인한 사람 수보다 적을 수 없다** (N2). 적으면 `SLOT_CAPACITY_BELOW_TAKEN`.
+            지금 승인한 수는 상세의 `slots[].takenCount`에 있다
+          minimum: 1
+          maximum: 20
+
+    MeetupUpdateConflictError:
+      description: |
+        모집 글을 고치다 `409`가 났을 때의 응답. `ApiErrorResponse`에 두 항목이 더해진다.
+      allOf:
+        - $ref: '#/components/schemas/ApiErrorResponse'
+        - type: object
+          properties:
+            meetupId:
+              description: '`code`가 `MEETUP_DUPLICATED`일 때만. 먼저 올라간 내 글의 번호'
+              type: [integer, 'null']
+              format: int64
+            meetup:
+              description: |
+                `code`가 `MEETUP_VERSION_MISMATCH`일 때만. **지금 글의 상세**다.
+                화면은 고치던 내용을 버리고 이 값으로 다시 채운다
+              $ref: '#/components/schemas/MeetupDetail'
+
+    DevicePlatform:
+      type: string
+      description: |
+        기기의 운영체제. 보내는 형식을 가르는 데 쓴다 — Android는 알림 채널, iPhone은 APNs.
+      enum: [ANDROID, IOS]
+
+    DeviceRegisterRequest:
+      type: object
+      required: [installationId, platform]
+      properties:
+        installationId:
+          type: string
+          description: |
+            **Firebase 설치 ID(FID)**다. 등록 토큰이 아니다.
+
+            **FCM 등록을 마친 값이어야 한다.** Flutter에서는 `FirebaseMessaging`의 `register()`를
+            부른 뒤 `onRegistered`로 받는다. 번호만 얻고 등록하지 않으면 그 설치 ID로 보낼 수 없다.
+            등록되지 않은 값을 보내면 서버는 받아 두지만 발송에서 FCM이 거절하고, 그때 이 기기를 지운다.
+          minLength: 1
+          maxLength: 200
+          examples: ['dV8nQ2wZR0mKpL3xYt7bAc']
+        platform:
+          $ref: '#/components/schemas/DevicePlatform'
+        appVersion:
+          description: |
+            앱 판. 선택. 보내면 어떤 판에서 알림이 안 간다는 신고를 가릴 때 쓴다. 화면에는 쓰지 않는다
+          type: [string, 'null']
+          maxLength: 20
+          examples: ['1.0.3']
+
+    DeviceUnregisterRequest:
+      type: object
+      required: [installationId]
+      properties:
+        installationId:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    AppliedMeetupSnapshot:
+      type: object
+      description: |
+        **내가 신청할 때의** 일시·동네·장소·참가비.
+
+        화면은 이 값과 지금 글을 견주어 `신청한 뒤 바뀌었어요`를 보여준다. 여러 번 바뀌어도 **신청할 때와
+        지금만** 견주므로, 원래대로 돌아왔으면 아무것도 보여주지 않는다.
+
+        신청한 뒤에 바뀐 것을 보여주는 일이라 **신청 기록에 붙여 둔다.** 글 쪽에 "마지막으로 바뀐 시각"을
+        두면 내가 신청하기 전의 변경까지 걸리고, 원래대로 돌아온 것을 가릴 수 없다.
+
+        2027-W02 전에 만들어진 신청에는 없다. 그때는 항목 자체가 빠진다.
+      required: [startAt, endAt, area, placeName]
+      properties:
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        area:
+          $ref: '#/components/schemas/Area'
+        placeName:
+          $ref: '#/components/schemas/PlaceName'
+        feeWon:
+          description: '`0`은 무료, `null`은 적지 않은 것이다'
+          type: [integer, 'null']
+
+    MeetupChangedField:
+      type: string
+      description: |
+        신청할 때와 달라진 항목.
+
+        - `START_AT`, `END_AT`: 일시
+        - `AREA`: 동네
+        - `PLACE_NAME`: 장소
+        - `FEE_WON`: 참가비
+
+        **일시·동네·장소만 푸시로 알린다** (B4). 참가비는 화면에서만 보여준다.
+        **늦은 취소 예외(`lateCancellationExempt`)도 참가비는 보지 않는다.**
+      enum: [START_AT, END_AT, AREA, PLACE_NAME, FEE_WON]
+
+    RemovalReason:
+      type: string
+      description: |
+        내보내는 이유 (N4). 주최자가 하나를 고르고, **내보내진 사람에게도 보여준다.**
+
+        - `SKILL_MISMATCH`: 급수가 맞지 않아요
+        - `NO_CONTACT`: 연락이 되지 않아요
+        - `PLAN_CHANGED`: 모임 계획이 바뀌었어요
+        - `OTHER`: 그 밖의 이유
+
+        **직접 적는 칸은 두지 않는다.** 상대에게 그대로 보이는 글이라 고른 것만 보여주는 쪽이
+        다투기 어렵고, 신고(S18)로 다룰 일도 줄어든다.
+      enum: [SKILL_MISMATCH, NO_CONTACT, PLAN_CHANGED, OTHER]
+
+    ParticipantRemoveRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          $ref: '#/components/schemas/RemovalReason'
+
+    RemovalResult:
+      type: object
+      description: 내보낸 결과
+      required: [participantId, status, reason, seatsLeft]
+      properties:
+        participantId:
+          type: integer
+          format: int64
+        status:
+          description: 늘 `REMOVED_BY_HOST`다
+          $ref: '#/components/schemas/ParticipationStatus'
+        reason:
+          $ref: '#/components/schemas/RemovalReason'
+        seatsLeft:
+          type: integer
+          description: 자리가 다시 열린 뒤 그 구간의 남은 자리
+
     MeetupSlotView:
       type: object
       description: 급수 구간 하나의 현재 상태
@@ -1939,9 +2478,10 @@ components:
             - `ALREADY_APPLIED`: 이미 신청해 승인을 기다리고 있다
             - `ALREADY_PARTICIPATING`: 이미 참가하고 있다
             - `APPLICATION_REJECTED`: 주최자가 받지 않았다. 다시 신청할 수 없다 (D39)
+            - `REMOVED_BY_HOST`: 주최자가 내보냈다. 다시 신청할 수 없다 (N5)
 
             **취소하고 다시 신청할 수 있는 상태면 다시 `applicable: true`가 된다** — 승인 전 취소든
-            참가 취소든 같다 (D38). 거절만 되돌릴 수 없다.
+            참가 취소든 같다 (D38). **거절과 내보내기만 되돌릴 수 없다.**
           type: [string, 'null']
           enum:
             [
@@ -1955,6 +2495,7 @@ components:
               ALREADY_APPLIED,
               ALREADY_PARTICIPATING,
               APPLICATION_REJECTED,
+              REMOVED_BY_HOST,
               null,
             ]
 
@@ -1995,7 +2536,9 @@ components:
           $ref: '#/components/schemas/PlaceName'
         slots:
           type: array
-          description: 높은 급수 구간부터 차례대로 (시안의 카드와 같다)
+          description: |
+            **높은 급수 구간부터** 차례대로 (시안의 카드와 같다).
+            글을 고치며 구간을 더해도 차례는 지켜진다 — 서버가 읽을 때 정렬한다.
           items:
             $ref: '#/components/schemas/MeetupSlotView'
         composition:
@@ -2071,6 +2614,24 @@ components:
               minimum: 0
             scheduleConflict:
               $ref: '#/components/schemas/ScheduleConflict'
+            version:
+              type: integer
+              description: |
+                고칠 때마다 하나씩 오르는 수. 처음 올린 글은 `0`이다.
+                **수정 요청(`PATCH`)에 그대로 넣는다.** 마감과 취소는 내용을 고치는 것이 아니므로 올리지 않는다.
+
+                **누구에게나 들어간다.** 비회원이 봐도 해롭지 않고, 주최자가 아닌 쪽이 쓰지 않을 뿐이다.
+              minimum: 0
+            reservedMembers:
+              type: array
+              description: |
+                이미 확보한 인원 (B9). **주최자 본인에게만 들어간다.**
+
+                급수 구성(`composition`)은 주최자와 확보한 인원, 참가자를 합친 수라서 수정 화면을
+                채울 수 없다. 합치기 전의 값이 따로 필요하다. 주최자에게만 주는 이유는, 이 값을
+                `composition`에서 빼면 **참가자의 급수별 인원**이 나오기 때문이다.
+              items:
+                $ref: '#/components/schemas/ReservedMemberCount'
 
     MeetupPage:
       type: object
@@ -2136,10 +2697,12 @@ components:
 
         - `JOINED`: 참가 중이다
         - `CANCELED`: 본인이 취소했다 (S10)
-        - `CANCELED_BY_HOST`: 주최자가 글을 취소했다 (D41)
+        - `CANCELED_BY_HOST`: 주최자가 **글을** 취소했다 (D41)
+        - `REMOVED_BY_HOST`: 주최자가 **이 사람을** 내보냈다 (C11, N4)
 
-        주최자가 참가자를 내보내는 것(S11의 나머지)은 알림과 함께 하므로 그때 값을 더한다.
-      enum: [JOINED, CANCELED, CANCELED_BY_HOST]
+        뒤의 둘을 혼동하지 않는다. 글 취소는 모두가 함께 끝난 것이고, 내보내기는 한 사람만 끝난 것이다.
+        둘 다 **늦은 취소와 노쇼 기록에 남지 않는다.**
+      enum: [JOINED, CANCELED, CANCELED_BY_HOST, REMOVED_BY_HOST]
 
     ApplicationCreateRequest:
       type: object
@@ -2178,6 +2741,30 @@ components:
           description: 승인하거나 거절한 시각. 아직 기다리는 중이면 `null`
           type: [string, 'null']
           format: date-time
+        appliedSnapshot:
+          description: 신청할 때의 일시·동네·장소·참가비
+          $ref: '#/components/schemas/AppliedMeetupSnapshot'
+        changedSinceApplied:
+          type: array
+          description: |
+            신청할 때와 **지금 값이 다른** 항목. 같으면 빈 배열이다.
+
+            서버가 견주어 주는 이유는, 앱과 웹이 같은 비교를 따로 만들면 어긋나기 때문이다.
+            `전` 값은 `appliedSnapshot`에, `지금` 값은 글 자체에 있다.
+
+            **기다리는 중이거나 참가 중일 때만 채운다.** 그 밖에는 늘 빈 배열이다.
+
+            | 지금 내 상태 | `changedSinceApplied` |
+            |---|---|
+            | 신청이 `PENDING` | 채운다 |
+            | 신청이 `APPROVED`이고 참가가 `JOINED` | 채운다 |
+            | 신청이 `APPROVED`인데 참가가 끝남 (취소, 내보내기, 글 취소) | 빈 배열 |
+            | 신청이 `REJECTED`, `CANCELED`, `EXPIRED`, `CANCELED_BY_HOST` | 빈 배열 |
+
+            가운데 두 줄을 가르는 이유는, **참가를 취소하거나 내보내져도 신청은 `APPROVED`로 남기 때문이다.**
+            신청 상태만 보면 이미 떠난 사람에게도 `신청한 뒤 바뀌었어요`가 보인다.
+          items:
+            $ref: '#/components/schemas/MeetupChangedField'
 
     ApplicantView:
       type: object
@@ -2299,6 +2886,13 @@ components:
         lateCancellation:
           description: 늦은 취소였는지 (P4). 참가 중이면 `false`
           type: boolean
+        removalReason:
+          description: |
+            내보낸 이유 (N4). **`status`가 `REMOVED_BY_HOST`일 때만** 들어간다.
+
+            `includeCanceled=true`로 부르면 **취소한 사람과 내보낸 사람이 함께** 들어간다.
+            `status`로 가른다 — 화면은 `취소한 사람`과 `내보낸 사람`을 따로 묶는다.
+          $ref: '#/components/schemas/RemovalReason'
 
     MyParticipation:
       type: object
@@ -2307,7 +2901,7 @@ components:
 
         **가장 최근 기록 하나**다. 참가를 취소하고 다시 신청해 승인되면 기록이 둘이 되는데,
         그때도 최근 것만 나온다.
-      required: [participantId, status, slot, joinedAt, lateCancellationFrom]
+      required: [participantId, status, slot, joinedAt, lateCancellationFrom, lateCancellationExempt]
       properties:
         participantId:
           type: integer
@@ -2325,6 +2919,25 @@ components:
             **화면은 취소하기 전에 이 시각을 보고 안내해야 한다** (D48).
           type: string
           format: date-time
+        lateCancellationExempt:
+          type: boolean
+          description: |
+            **`true`면 `lateCancellationFrom`이 지났어도 늦은 취소로 기록되지 않는다** (N3, N10).
+
+            일시나 장소가 **내가 신청한 뒤에 바뀌었을 때** `true`다. 참가비만 바뀐 것은 해당하지 않는다.
+            기다리던 신청이 바뀐 뒤에 승인됐어도, 신청한 시점이 변경보다 앞이면 `true`다 (N10).
+            **바뀌었다가 원래대로 돌아오면 다시 `false`다** (N15).
+
+            `lateCancellationFrom`을 `null`이 될 수 있게 바꾸지 않은 이유는 앱이 이미 늘 있는 값으로
+            읽고 있어서다. 두 값을 함께 읽는 규칙은 하나뿐이다:
+            **`lateCancellationExempt`가 `true`면 `lateCancellationFrom`은 보지 않는다.**
+        removalReason:
+          description: |
+            주최자가 고른 **내보낸 이유** (N4). `status`가 `REMOVED_BY_HOST`일 때만 들어간다.
+
+            N4가 "내보내진 사람에게도 고른 이유를 보여준다"이므로, 주최자가 보는
+            `ParticipantView.removalReason`과 **같은 값을 본인도 받는다.**
+          $ref: '#/components/schemas/RemovalReason'
 
     CancellationResult:
       type: object
@@ -2448,6 +3061,142 @@ components:
             $ref: '#/components/schemas/MyMeetupItem'
         nextCursor:
           type: [string, 'null']
+
+    PushNotificationType:
+      type: string
+      description: |
+        알림의 종류 (G1, S13, S14).
+
+        이번 주에 만드는 것은 아래 아홉이다. 새 채팅 메시지(S15)와 노쇼 표시(S22)는
+        해당 스토리에서 더한다.
+      enum:
+        [
+          APPLICATION_RECEIVED,
+          APPLICATION_APPROVED,
+          APPLICATION_REJECTED,
+          PARTICIPANT_CANCELED,
+          PARTICIPANT_REMOVED,
+          MEETUP_UPDATED,
+          MEETUP_CANCELED,
+          MEETUP_REMINDER,
+          SEAT_AVAILABLE,
+        ]
+
+    PushMessage:
+      type: object
+      description: |
+        **앱이 FCM으로 받는 값이다. HTTP 응답이 아니다.** 여기에 적어 두는 이유는 앱이 이 값으로
+        화면을 정하기 때문이다.
+
+        서버는 `notification`(제목·본문)과 `data`를 **함께** 보낸다 (app R11 ⑥).
+        `notification`이 있어야 앱이 꺼져 있어도 기기가 직접 알림을 보여준다.
+        `data`만 보내면 iPhone에서 앱이 꺼져 있을 때 보이지 않는다.
+
+        ## 종류마다 받는 값과 누르면 열 화면
+
+        | 종류 | 받는 사람 | `screen` | 함께 오는 번호 |
+        |---|---|---|---|
+        | `APPLICATION_RECEIVED` | 주최자 | `MEETUP_MANAGE` | `meetupId` |
+        | `APPLICATION_APPROVED` | 신청자 | `MEETUP_DETAIL` | `meetupId`, `applicationId` |
+        | `APPLICATION_REJECTED` | 신청자 | `MEETUP_DETAIL` | `meetupId`, `applicationId` |
+        | `PARTICIPANT_CANCELED` | 주최자 | `MEETUP_MANAGE` | `meetupId` |
+        | `PARTICIPANT_REMOVED` | 내보내진 사람 | `MEETUP_DETAIL` | `meetupId`, `participantId` |
+        | `MEETUP_UPDATED` | 기다리는 신청자, 참가자 | `MEETUP_DETAIL` | `meetupId` |
+        | `MEETUP_CANCELED` | 기다리는 신청자, 참가자 | `MEETUP_DETAIL` | `meetupId` |
+        | `MEETUP_REMINDER` | 주최자 | `MEETUP_MANAGE` | `meetupId` |
+        | `MEETUP_REMINDER` | 참가자 | `MEETUP_DETAIL` | `meetupId` |
+        | `SEAT_AVAILABLE` | 조건이 맞는 회원 | `MEETUP_DETAIL` | `meetupId` |
+
+        **`screen`은 받는 사람에 따라 다르다.** 모임 전 안내가 그렇다 — 주최자는 모임 관리,
+        참가자는 상세다. 그래서 종류만 보지 않고 `screen`을 보낸다(app의 화면 제안과 같다).
+        **앱이 모르는 `screen`이나 종류가 오면 `내 모임`을 연다.**
+
+        ## 보내지 않는 것
+
+        - **승인 전의 신청 취소**는 주최자에게 보내지 않는다 (N12). 자리가 바뀌지 않았고
+          모임 관리에서 신청이 사라진 것을 볼 수 있다
+        - **주최자가 자기 행동으로 만든 알림**은 자기에게 보내지 않는다 (내보내기, 글 수정, 글 취소)
+        - **닉네임과 한마디는 넣지 않는다** (N9). 잠금 화면에 보인다
+        - 내보낸 이유는 `data`에도 `notification`에도 넣지 않는다. **화면에서 보여준다** —
+          `급수가 맞지 않아요`가 잠금 화면에 뜨는 것은 N9의 뜻과 어긋난다
+      required: [notification, data]
+      properties:
+        notification:
+          type: object
+          description: |
+            기기가 그대로 보여주는 제목과 본문이다.
+
+            **본문은 늘 `일시 · 동네`다** (G8). 제목만 종류마다 다르다.
+            문구는 아직 디자인 문서에 없어 제안으로 적는다 (D63).
+
+            | 종류 | 제목(제안) |
+            |---|---|
+            | `APPLICATION_RECEIVED` | `새 신청이 왔어요` |
+            | `APPLICATION_APPROVED` | `신청이 승인됐어요` |
+            | `APPLICATION_REJECTED` | `이번에는 함께하지 못해요` |
+            | `PARTICIPANT_CANCELED` | `참가자가 취소했어요` |
+            | `PARTICIPANT_REMOVED` | `주최자가 참가를 취소했어요` |
+            | `MEETUP_UPDATED` | `모임 일시가 바뀌었어요` / `모임 장소가 바뀌었어요` / `모임 일시와 장소가 바뀌었어요` |
+            | `MEETUP_CANCELED` | `모임이 취소됐어요` |
+            | `MEETUP_REMINDER` | `내일 모임이 있어요` |
+            | `SEAT_AVAILABLE` | `갈 수 있는 모임에 자리가 있어요` |
+          required: [title, body]
+          properties:
+            title:
+              type: string
+            body:
+              type: string
+              examples: ['토 1/16 14:00 · 은평구']
+        android:
+          type: object
+          description: |
+            Android의 알림 채널 (app R11 ⑥). 채널은 앱이 만들고 서버는 이름만 보낸다.
+
+            | 채널 | 화면에 보이는 이름 | 쓰는 종류 |
+            |---|---|---|
+            | `meetup_news` | `모임 소식` | 빈자리 알림 말고 전부 |
+            | `seat_alert` | `빈자리 알림` | `SEAT_AVAILABLE` |
+
+            둘로 나눈 이유는, 빈자리 알림만 기기 설정에서 따로 끄고 싶을 수 있어서다.
+            종류별로 끄기(S16)를 만들기 전까지는 이것이 유일한 방법이다.
+          properties:
+            channelId:
+              type: string
+              enum: [meetup_news, seat_alert]
+        data:
+          type: object
+          description: |
+            앱이 화면을 정하는 데 쓰는 값이다. **모두 문자열로 온다** (FCM의 `data`는 문자열만 담는다).
+          required: [type, screen, meetupId, memberId]
+          properties:
+            type:
+              $ref: '#/components/schemas/PushNotificationType'
+            screen:
+              description: |
+                누르면 열 화면.
+
+                - `MEETUP_DETAIL`: 모집 글 상세 (A02)
+                - `MEETUP_MANAGE`: 모임 관리 (A11)
+              type: string
+              enum: [MEETUP_DETAIL, MEETUP_MANAGE]
+            meetupId:
+              type: string
+              description: 모집 글 번호. 아홉 종류 모두에 들어간다
+            memberId:
+              type: string
+              description: |
+                **받는 회원의 번호다** (app R11 ⑤). `GET /members/me`의 `memberId`와 견준다.
+
+                기기를 다른 계정으로 쓰면 앞사람에게 온 알림이 남아 있을 수 있다. 앱은 번호가 다르면
+                열지 않고 `다른 계정으로 받은 알림이에요`를 보여준다.
+                **닉네임이 아니라 번호인 이유**는 잠금 화면에 개인을 알 수 있는 값을 넣지 않기
+                위해서다 (N9)
+            applicationId:
+              type: string
+              description: '`APPLICATION_APPROVED`, `APPLICATION_REJECTED`에만'
+            participantId:
+              type: string
+              description: '`PARTICIPANT_REMOVED`에만'
 
   responses:
     BadRequest:

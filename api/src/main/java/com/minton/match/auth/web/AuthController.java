@@ -70,6 +70,11 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PostMapping("/logout")
     public void logout() {
-        authService.logout(CurrentMember.id());
+        Long memberId = CurrentMember.id();
+        // 회원 행을 잠그므로 경합이 날 수 있다. 트랜잭션 밖에서 다시 한다
+        concurrencyRetry.call("로그아웃", () -> {
+            authService.logout(memberId);
+            return null;
+        });
     }
 }

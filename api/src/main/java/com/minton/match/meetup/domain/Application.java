@@ -3,6 +3,7 @@ package com.minton.match.meetup.domain;
 import com.minton.match.common.domain.SkillLevel;
 import com.minton.match.member.domain.Member;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -78,6 +79,15 @@ public class Application {
     @Column(name = "decided_at")
     private Instant decidedAt;
 
+    /**
+     * 신청할 때의 일시·동네·장소·참가비 (app R10 ①).
+     *
+     * <p>화면이 `신청한 뒤 바뀌었어요`를 보여주고 늦은 취소 예외(N3, N10)를 가리는 데 쓴다.
+     * 2027-W02 전에 만들어진 신청에는 없을 수 있어 칸을 비울 수 있게 둔다.
+     */
+    @Embedded
+    private MeetupSnapshot appliedSnapshot;
+
     protected Application() {}
 
     private Application(Meetup meetup, MeetupSlot slot, Member member, String message, Instant now) {
@@ -90,6 +100,7 @@ public class Application {
         this.message = message;
         this.status = ApplicationStatus.PENDING;
         this.appliedAt = now;
+        this.appliedSnapshot = MeetupSnapshot.of(meetup);
     }
 
     public static Application apply(Meetup meetup, MeetupSlot slot, Member member, String message, Instant now) {
@@ -170,5 +181,10 @@ public class Application {
 
     public Instant decidedAt() {
         return decidedAt;
+    }
+
+    /** 신청할 때의 일시·동네·장소·참가비. 2027-W02 전의 신청에는 없을 수 있다 */
+    public MeetupSnapshot appliedSnapshot() {
+        return appliedSnapshot;
     }
 }
