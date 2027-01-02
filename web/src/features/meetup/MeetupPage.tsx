@@ -17,6 +17,7 @@ import { GradeLine } from "./GradeLine";
 import { dropMeetupLists } from "./list";
 import {
   blockedReason,
+  type Change,
   type MeetupResponse,
   type MemberMeetup,
   type PublicMeetup,
@@ -24,7 +25,13 @@ import {
   toMemberMeetup,
 } from "./meetup";
 import styles from "./meetup.module.css";
-import { isLate, leaveMessage, standingText, withdrawMessage } from "./participation";
+import {
+  isLate,
+  leaveMessage,
+  removedMessage,
+  standingText,
+  withdrawMessage,
+} from "./participation";
 import { SlotRow } from "./SlotRow";
 import { useMeetupAction } from "./use-meetup-action";
 
@@ -102,7 +109,8 @@ function MemberView({
   /** 확인하는 창. 참가 취소는 창을 연 때를 기준으로 늦은 취소인지 알린다. */
   const [confirming, setConfirming] = useState<{ kind: "withdraw" | "leave"; late: boolean }>();
   const open = meetup.status === "OPEN";
-  const late = () => meetup.lateFrom !== null && isLate(meetup.lateFrom);
+  const late = () =>
+    !meetup.lateExempt && meetup.lateFrom !== null && isLate(meetup.lateFrom);
   const close = () => setConfirming(undefined);
 
   const withdraw = async () => {
@@ -154,6 +162,7 @@ function MemberView({
         );
       }
       case "rejected":
+      case "removed":
         return (
           <AppButtonLink
             href={similarPath(meetup.startAt, meetup.areaCode)}
@@ -200,7 +209,7 @@ function MemberView({
         confirmLabel="참가 취소하기"
         onConfirm={leave}
       >
-        <p>{leaveMessage(open, confirming?.late === true)}</p>
+        <p>{leaveMessage(open, confirming?.late === true, meetup.lateExempt)}</p>
       </ConfirmSheet>
       {notice}
     </PageLayout>
@@ -219,19 +228,23 @@ export function OtherMeetups() {
 /** 맨 위에 먼저 보여줄 말. 취소된 글에서는 거절된 신청 같은 지난 일보다 취소됐다는 것이 먼저다. */
 function headingOf(
   { status }: PublicMeetup,
-  standing: MemberMeetup["standing"] = null,
+  member?: MemberMeetup,
 ): { title?: string; message?: string } {
+  const standing = member?.standing;
   const text = standing && standingText(standing);
   const byHost =
     standing === "applicationCanceledByHost" || standing === "participationCanceledByHost";
   if (status === "CANCELED" && !byHost) return { title: CANCELED };
+  if (standing === "removed") {
+    return { ...text, message: removedMessage(member?.removalReason ?? null) };
+  }
   if (text?.title) return text;
   return status === "CLOSED" ? { title: ENDED } : {};
 }
 
 function MeetupContent({ meetup, member }: { meetup: PublicMeetup; member?: MemberMeetup }) {
   const { status, period, location, conditions, composition, slots, description } = meetup;
-  const { title, message } = headingOf(meetup, member?.standing);
+  const { title, message } = headingOf(meetup, member);
   const people = composition.reduce((total, { count }) => total + count, 0);
 
   return (
@@ -239,6 +252,7 @@ function MeetupContent({ meetup, member }: { meetup: PublicMeetup; member?: Memb
       <div className={styles.group}>
         {title && <h2 className={styles.display}>{title}</h2>}
         {message && <p className={styles.message}>{message}</p>}
+        {member && member.changes.length > 0 && <Changes changes={member.changes} />}
         {title ? (
           <p className={styles.cardTitle}>{period}</p>
         ) : (
@@ -274,5 +288,27 @@ function MeetupContent({ meetup, member }: { meetup: PublicMeetup; member?: Memb
         </>
       )}
     </div>
+  );
+}
+
+/** 신청할 때와 지금의 값을 나란히 보여준다. */
+function Changes({ changes }: { changes: Change[] }) {
+  return (
+    <section className={styles.changes}>
+      <h3 className={styles.section}>신청한 뒤 바뀌었어요</h3>
+      <dl className={styles.changeList}>
+        {changes.map(({ label, before, now }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <span className={styles.changeWhen}>전</span> {before}
+            </dd>
+            <dd>
+              <span className={styles.changeWhen}>지금</span> <strong>{now}</strong>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

@@ -5,7 +5,14 @@ import {
   type SkillLevel,
 } from "@/features/profile/profile";
 import { periodLabel } from "@/lib/korea-time";
-import { type Records, type Standing, standingOf } from "./participation";
+import {
+  type AppliedSnapshot,
+  type Records,
+  REMOVAL_REASONS,
+  type RemovalReason,
+  type Standing,
+  standingOf,
+} from "./participation";
 
 /** 높은 급수부터. 화면에는 늘 이 순서로 놓는다. */
 export const LEVELS: SkillLevel[] = ["S", "A", "B", "C", "D", "BEGINNER"];
@@ -76,6 +83,10 @@ export type MeetupResponse = CardResponse & Records & {
   myEligibility?: { applicable: boolean; reason?: string | null };
   /** 주최자에게만 온다. */
   pendingApplicationCount?: number | null;
+  /** 고칠 때마다 오른다. 수정할 때 그대로 보낸다. */
+  version?: number;
+  /** 이미 확보한 인원. 주최자에게만 온다. */
+  reservedMembers?: { skillLevel: SkillLevel; count: number }[];
   scheduleConflict?: { kind: string; meetupId?: number | null } | null;
 };
 
@@ -103,6 +114,9 @@ export type PublicMeetup = {
   description: string;
 };
 
+/** 신청한 뒤 바뀐 것 하나. */
+export type Change = { label: "일시" | "장소" | "참가비"; before: string; now: string };
+
 /** 회원에게 보이는 모집 글. */
 export type MemberMeetup = PublicMeetup & {
   hostNickname: string | null;
@@ -116,6 +130,11 @@ export type MemberMeetup = PublicMeetup & {
   standing: Standing | null;
   /** 이때부터 참가를 취소하면 늦은 취소다. */
   lateFrom: string | null;
+  /** 신청한 뒤 일시나 장소가 바뀌어 언제 취소해도 늦은 취소가 아니다. */
+  lateExempt: boolean;
+  /** 주최자가 나를 내보낸 이유. 모르는 값이면 `null`이다. */
+  removalReason: string | null;
+  changes: Change[];
   conflict: { message: string; meetupId: number | null } | null;
 };
 
@@ -131,7 +150,7 @@ const toComposition = (items: CardResponse["composition"]): LevelCount[] =>
 const byLevel = (a: SlotResponse, b: SlotResponse) =>
   levelOrder(a.maxSkillLevel) - levelOrder(b.maxSkillLevel);
 
-const locationOf = ({ area, placeName }: CardResponse) => `${areaLabel(area)} ${placeName}`;
+const locationOf = ({ area, placeName }: Pick<CardResponse, "area" | "placeName">) => `${areaLabel(area)} ${placeName}`;
 
 /**
  * 화면에 쓰는 것만 골라 담는다.
@@ -169,7 +188,42 @@ export const toSlot = (slot: SlotResponse): Slot => ({
   myLevelInRange: slot.myLevelInRange === true,
 });
 
+const CHANGES: {
+  label: Change["label"];
+  fields: string[];
+  textOf: (meetup: AppliedSnapshot) => string;
+}[] = [
+  {
+    label: "일시",
+    fields: ["START_AT", "END_AT"],
+    textOf: ({ startAt, endAt }) => periodLabel(startAt, endAt),
+  },
+  { label: "장소", fields: ["AREA", "PLACE_NAME"], textOf: (meetup) => locationOf(meetup) },
+  { label: "참가비", fields: ["FEE_WON"], textOf: ({ feeWon }) => feeLabel(feeWon ?? null) },
+];
+
+/** 신청할 때와 지금이 다른 것. 시작하기 전에 기다리거나 참가하는 사람에게만 보여준다. */
+export function changesOf(
+  records: Records,
+  meetup: CardResponse,
+  standing = standingOf(records, meetup),
+): Change[] {
+  const { appliedSnapshot: applied, changedSinceApplied = [] } = records.myApplication ?? {};
+  if (!applied || (standing !== "pending" && standing !== "joined")) return [];
+  return CHANGES.filter(({ fields }) =>
+    fields.some((field) => changedSinceApplied.includes(field)),
+  ).map(({ label, textOf }) => ({ label, before: textOf(applied), now: textOf(meetup) }));
+}
+
+/** 내 모임의 카드에 더하는 한 줄. `일시와 장소가 바뀌었어요` */
+export function changeNote(changes: Change[]): string | null {
+  const labels = changes.map(({ label }) => label);
+  const last = labels.pop();
+  return last ? `${labels.length > 0 ? `${labels.join(", ")}와 ` : ""}${last}가 바뀌었어요` : null;
+}
+
 export function toMemberMeetup(body: MeetupResponse): MemberMeetup {
+  const standing = standingOf(body, body);
   return {
     ...toPublicMeetup(body),
     slots: [...body.slots].sort(byLevel).map(toSlot),
@@ -180,8 +234,11 @@ export function toMemberMeetup(body: MeetupResponse): MemberMeetup {
     areaCode: body.area.code,
     // 마감되거나 취소된 글은 이유가 `HOST`가 아닐 수 있다.
     hosting: typeof body.pendingApplicationCount === "number" || body.myEligibility?.reason === "HOST",
-    standing: standingOf(body, body),
+    standing,
     lateFrom: body.myParticipation?.lateCancellationFrom ?? null,
+    lateExempt: body.myParticipation?.lateCancellationExempt === true,
+    removalReason: REMOVAL_REASONS[body.myParticipation?.removalReason as RemovalReason] ?? null,
+    changes: changesOf(body, body, standing),
     conflict: toConflict(body.scheduleConflict),
   };
 }

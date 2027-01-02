@@ -54,6 +54,12 @@ export async function newHost(profile: object = {}) {
         await call("POST", `/applications/${applicationId}/approve`, accessToken);
       }
     },
+    /** 지금 글을 읽어 그 위에 고친다. */
+    async update(meetupId: number, changes: object) {
+      const path = `/meetups/${meetupId}`;
+      const { version } = await call<{ version: number }>("GET", path, accessToken);
+      await call("PATCH", path, accessToken, { version, ...changes });
+    },
     setLevel: (skillLevel: string) =>
       call("PATCH", "/members/me/profile", accessToken, { skillLevel }),
     close: (meetupId: number) => call("POST", `/meetups/${meetupId}/close`, accessToken),
@@ -89,6 +95,13 @@ export async function newHost(profile: object = {}) {
 export function at(days: number, hour: number): string {
   const date = new Date(Date.now() + days * DAY);
   date.setUTCHours(hour, 0, 0, 0);
+  return date.toISOString().replace(".000Z", "Z");
+}
+
+/** 몇 시간 뒤의 정각. */
+export function soon(hours: number): string {
+  const date = new Date(Date.now() + hours * 60 * 60 * 1000);
+  date.setUTCMinutes(0, 0, 0);
   return date.toISOString().replace(".000Z", "Z");
 }
 

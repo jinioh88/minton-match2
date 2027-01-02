@@ -114,7 +114,7 @@ test("미리보기는 올린 뒤의 카드와 같다", () => {
     beginnerSeatsLeft: 2,
     forMe: false,
   };
-  const preview = previewCard(DRAFT, AREA, "C");
+  const preview = previewCard(DRAFT, AREA, [{ skillLevel: "C", count: 1 }]);
   expect(preview).toEqual(toCard(response));
   expect(preview.tag).toBe("beginner");
   expect(preview.period).toBe("화 01/05 23:00~다음 날 02:00");

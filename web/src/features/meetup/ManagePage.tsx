@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmSheet } from "@/components/AppBottomSheet";
-import { AppButton } from "@/components/AppButton";
+import { AppButton, AppButtonLink } from "@/components/AppButton";
+import { AppChip } from "@/components/AppChip";
+import { AppRadioGroup } from "@/components/AppRadioGroup";
 import { AppTag } from "@/components/AppTag";
 import { useToast } from "@/components/AppToast";
 import { GradeBadge } from "@/components/GradeBadge";
@@ -17,7 +19,13 @@ import { canGoBack, openPath } from "@/lib/navigation";
 import { GradeLine } from "./GradeLine";
 import styles from "./manage.module.css";
 import meetupStyles from "./meetup.module.css";
-import { cancelMessage, hasStarted } from "./participation";
+import {
+  cancelMessage,
+  hasStarted,
+  type Participant,
+  REMOVAL_REASONS,
+  type RemovalReason,
+} from "./participation";
 import { useManagement } from "./use-management";
 import { useMeetupAction } from "./use-meetup-action";
 
@@ -36,8 +44,14 @@ function Management({ id }: { id: string }) {
   const router = useRouter();
   const showToast = useToast();
   const { data, error: loadError, reload, retry } = useManagement(id);
-  const { act, acting, error, notice } = useMeetupAction<"close" | "cancel">(reload);
+  const { act, acting, error, notice } = useMeetupAction<"close" | "cancel" | `remove ${number}`>(
+    reload,
+  );
   const [confirming, setConfirming] = useState<"close" | "cancel" | null>(null);
+  /** 내보내려는 사람. 처음에는 고른 이유가 없다. */
+  const [removing, setRemoving] = useState<{ who: Participant; reason: RemovalReason | null }>();
+  /** 마지막으로 누른 것이 내보내기면 오류를 참가자 아래에 보여준다. */
+  const [errorInList, setErrorInList] = useState(false);
   const back = () => (canGoBack() ? router.back() : router.push("/my-meetups"));
 
   if (!data) {
@@ -51,10 +65,39 @@ function Management({ id }: { id: string }) {
   const { meetup, applicants } = data;
   const joined = data.participants.filter(({ status }) => status === "JOINED");
   const left = data.participants.filter(({ status }) => status === "CANCELED");
+  const removed = data.participants.filter(({ status }) => status === "REMOVED_BY_HOST");
   const canceled = meetup.status === "CANCELED";
+  const editable = !canceled && !hasStarted(meetup.startAt);
 
+  const remove = async () => {
+    if (!removing?.reason) return;
+    const { who, reason } = removing;
+    setRemoving(undefined);
+    setErrorInList(true);
+    const result = await act(
+      `remove ${who.participantId}`,
+      () => request("POST", `/api/participants/${who.participantId}/remove`, { reason }),
+      {
+        failTitle: "내보내지 못했어요",
+        doneCodes: ["PARTICIPANT_NOT_JOINED"],
+        // 상대가 먼저 취소했을 때도 같은 오류가 온다.
+        confirmDone: async () => {
+          const all = await request<Participant[]>(
+            "GET",
+            `/api/meetups/${id}/participants?includeCanceled=true`,
+          );
+          return all.some(
+            ({ participantId, status }) =>
+              participantId === who.participantId && status === "REMOVED_BY_HOST",
+          );
+        },
+      },
+    );
+    if (result === "done") showToast(`${who.nickname} 님을 내보냈어요`);
+  };
   const close = async () => {
     setConfirming(null);
+    setErrorInList(false);
     const result = await act("close", () => request("POST", `/api/meetups/${id}/close`), {
       failTitle: "마감하지 못했어요",
       doneCodes: ["MEETUP_NOT_OPEN"],
@@ -63,6 +106,7 @@ function Management({ id }: { id: string }) {
   };
   const cancel = async () => {
     setConfirming(null);
+    setErrorInList(false);
     const result = await act("cancel", () => request("POST", `/api/meetups/${id}/cancel`), {
       failTitle: "취소하지 못했어요",
       doneCodes: ["MEETUP_ALREADY_CANCELED"],
@@ -97,6 +141,11 @@ function Management({ id }: { id: string }) {
           <AppButton kind="secondary" onClick={() => openPath(router, `/m/${id}`)}>
             모집 글 보기
           </AppButton>
+          {editable && (
+            <AppButtonLink kind="secondary" href={`/m/${id}/edit`}>
+              모집 글 수정
+            </AppButtonLink>
+          )}
         </div>
         {!canceled && (
           <>
@@ -128,12 +177,23 @@ function Management({ id }: { id: string }) {
               <h3 className={meetupStyles.section}>참가자 {joined.length}명</h3>
               {joined.length === 0 && <p className={styles.empty}>아직 참가자가 없어요</p>}
               <ul>
-                {joined.map(({ participantId, skillLevel, nickname }) => (
-                  <li key={participantId} className={styles.person}>
-                    <Person level={skillLevel} name={nickname} />
+                {joined.map((who) => (
+                  <li key={who.participantId} className={styles.person}>
+                    <Person level={who.skillLevel} name={who.nickname} />
+                    {editable && (
+                      <AppChip
+                        label={`${who.nickname} 내보내기`}
+                        onClick={() => {
+                          if (!acting) setRemoving({ who, reason: null });
+                        }}
+                      >
+                        {acting === `remove ${who.participantId}` ? "내보내는 중" : "내보내기"}
+                      </AppChip>
+                    )}
                   </li>
                 ))}
               </ul>
+              {errorInList && error && <ErrorText>{error}</ErrorText>}
             </section>
             {left.length > 0 && (
               <section className={meetupStyles.group}>
@@ -149,9 +209,23 @@ function Management({ id }: { id: string }) {
                 </ul>
               </section>
             )}
-            {!hasStarted(meetup.startAt) && (
+            {removed.length > 0 && (
+              <section className={meetupStyles.group}>
+                <h3 className={meetupStyles.section}>내보낸 사람 {removed.length}명</h3>
+                <ul>
+                  {removed.map(({ participantId, skillLevel, nickname, removalReason }) => (
+                    <li key={participantId} className={styles.person}>
+                      <Person level={skillLevel} name={nickname}>
+                        {REMOVAL_REASONS[removalReason as RemovalReason]}
+                      </Person>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {editable && (
               <div className={meetupStyles.group}>
-                {error && <ErrorText>{error}</ErrorText>}
+                {!errorInList && error && <ErrorText>{error}</ErrorText>}
                 {meetup.status === "OPEN" && (
                   <AppButton
                     kind="secondary"
@@ -193,6 +267,27 @@ function Management({ id }: { id: string }) {
         onConfirm={cancel}
       >
         <p>{cancelMessage(applicants.length, joined.length)}</p>
+      </ConfirmSheet>
+      <ConfirmSheet
+        open={removing !== undefined}
+        onClose={() => setRemoving(undefined)}
+        title={`${removing?.who.nickname} 님을 내보낼까요?`}
+        confirmLabel={removing?.reason ? "내보내기" : "이유를 골라 주세요"}
+        blocked={!removing?.reason}
+        onConfirm={remove}
+      >
+        <AppRadioGroup
+          label="내보내는 이유"
+          options={REMOVAL_REASONS}
+          selected={removing?.reason ?? null}
+          onSelect={(reason) => setRemoving((before) => before && { ...before, reason })}
+        />
+        <p>
+          되돌릴 수 없고, 상대는 이 모임에 다시 신청할 수 없어요. 고른 이유는 상대에게 보여요.{" "}
+          {meetup.status === "OPEN"
+            ? "자리는 다시 열려요"
+            : "모집이 마감돼 새 신청은 받을 수 없어요"}
+        </p>
       </ConfirmSheet>
       {notice}
     </PageLayout>

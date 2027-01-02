@@ -12,7 +12,7 @@ import { Loading } from "@/components/Spinner";
 import { MemberGate } from "@/features/auth/MemberGate";
 import { useSession, viewerOf } from "@/features/auth/session";
 import { dropMeetupLists, useMyMeetupList } from "@/features/meetup/list";
-import { toCard } from "@/features/meetup/meetup";
+import { changeNote, changesOf, toCard } from "@/features/meetup/meetup";
 import { MeetupCard } from "@/features/meetup/MeetupCard";
 import { type MyMeetup, myMeetupTag } from "@/features/meetup/participation";
 import styles from "./my-meetups.module.css";
@@ -102,6 +102,7 @@ function Item({ item }: { item: MyMeetup }) {
       card={toCard(item.meetup)}
       href={item.roles.includes("HOST") ? `/m/${meetupId}/manage` : `/m/${meetupId}`}
       tag={<AppTag kind={tag.kind}>{tag.label}</AppTag>}
+      note={changeNote(changesOf(item, item.meetup))}
     />
   );
 }

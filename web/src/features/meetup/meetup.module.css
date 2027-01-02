@@ -118,3 +118,32 @@
 .message {
   color: var(--color-text-secondary);
 }
+
+.changes {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.changeList {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.changeList dt {
+  font: var(--font-button);
+}
+
+.changeList dd {
+  display: flex;
+  gap: var(--space-sm);
+  overflow-wrap: anywhere;
+}
+
+.changeWhen {
+  flex: none;
+  min-width: var(--space-xxxl);
+  color: var(--color-text-secondary);
+}

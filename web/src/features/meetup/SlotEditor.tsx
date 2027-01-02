@@ -25,6 +25,7 @@ export function SlotEditor({
 }) {
   const [picking, setPicking] = useState<"high" | "low" | null>(null);
   const name = `${index + 1}번째 구간`;
+  const taken = slot.taken ?? 0;
 
   return (
     <div role="group" aria-label={name} className={styles.slot}>
@@ -44,16 +45,27 @@ export function SlotEditor({
         <AppStepper
           label={`${name} 인원`}
           value={slot.capacity}
-          min={1}
+          min={Math.max(1, taken)}
           max={MAX_CAPACITY}
           onChange={(capacity) => onChange({ ...slot, capacity })}
         />
-        {onRemove && (
+        {onRemove && taken === 0 && (
           <AppChip selected={false} onClick={onRemove}>
             삭제
           </AppChip>
         )}
       </div>
+      {taken > 0 && (
+        <p className={styles.note}>
+          이미 {taken}명을 승인했어요
+          {onRemove && (
+            <>
+              <br />
+              승인한 사람이 있어 지울 수 없어요
+            </>
+          )}
+        </p>
+      )}
       <OptionSheet
         open={picking !== null}
         onClose={() => setPicking(null)}

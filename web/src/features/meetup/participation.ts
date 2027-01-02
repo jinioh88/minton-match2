@@ -1,4 +1,4 @@
-import type { Gender, SkillLevel } from "@/features/profile/profile";
+import type { Area, Gender, SkillLevel } from "@/features/profile/profile";
 import { koreaDay } from "@/lib/korea-time";
 import type { CardResponse, SlotResponse } from "./meetup";
 
@@ -6,10 +6,37 @@ import type { CardResponse, SlotResponse } from "./meetup";
 export const MAX_MESSAGE = 200;
 const LATE_WINDOW = 24 * 60 * 60 * 1000;
 
+/** 주최자가 고르고 내보내진 사람에게도 보이는 이유. */
+export const REMOVAL_REASONS = {
+  SKILL_MISMATCH: "급수가 맞지 않아요",
+  NO_CONTACT: "연락이 되지 않아요",
+  PLAN_CHANGED: "모임 계획이 바뀌었어요",
+  OTHER: "그 밖의 이유",
+};
+export type RemovalReason = keyof typeof REMOVAL_REASONS;
+
+/** 내가 신청할 때의 일시, 장소, 참가비. */
+export type AppliedSnapshot = {
+  startAt: string;
+  endAt: string;
+  area: Area;
+  placeName: string;
+  feeWon?: number | null;
+};
+
 /** 명세의 `MyApplication`과 `MyParticipation` 가운데 여기서 읽는 것. */
 export type Records = {
-  myApplication?: { status: string } | null;
-  myParticipation?: { status: string; lateCancellationFrom: string } | null;
+  myApplication?: {
+    status: string;
+    appliedSnapshot?: AppliedSnapshot;
+    changedSinceApplied?: string[];
+  } | null;
+  myParticipation?: {
+    status: string;
+    lateCancellationFrom: string;
+    lateCancellationExempt?: boolean;
+    removalReason?: string;
+  } | null;
 };
 
 /** 명세의 `ApplicantView`. 주최자만 본다. */
@@ -41,6 +68,7 @@ export type Participant = {
   nickname: string;
   skillLevel: SkillLevel;
   lateCancellation?: boolean;
+  removalReason?: string;
 };
 
 /** 명세의 `MyMeetupItem`. */
@@ -92,6 +120,7 @@ export const STANDINGS = {
   played: { tag: basic("참가한 모임"), title: "참가한 모임이에요" },
   left: { tag: basic("참가 취소함") },
   participationCanceledByHost: { ...HOST_CANCELED, message: "내 취소 기록에는 남지 않아요" },
+  removed: { tag: negative("참가 제외됨"), title: "주최자가 참가를 취소했어요" },
   unknown: { tag: basic("상태를 확인할 수 없어요"), title: "상태를 확인할 수 없어요" },
 } satisfies Record<string, Text>;
 
@@ -136,6 +165,8 @@ export function standingOf(
       return "left";
     case "CANCELED_BY_HOST":
       return "participationCanceledByHost";
+    case "REMOVED_BY_HOST":
+      return "removed";
     default:
       return "unknown";
   }
@@ -167,13 +198,26 @@ const NO_REAPPLY = "모집이 마감돼 다시 신청할 수 없어요";
 export const withdrawMessage = (open: boolean) =>
   open ? "자리가 남아 있으면 다시 신청할 수 있어요" : NO_REAPPLY;
 
-export const leaveMessage = (open: boolean, late: boolean) =>
+export const leaveMessage = (open: boolean, late: boolean, exempt = false) =>
   [
-    late
-      ? "시작까지 24시간이 남지 않아 늦은 취소로 기록돼요."
-      : "지금 취소하면 늦은 취소로 기록되지 않아요.",
+    exempt
+      ? "일시나 장소가 바뀐 모임이라 늦은 취소로 기록되지 않아요."
+      : late
+        ? "시작까지 24시간이 남지 않아 늦은 취소로 기록돼요."
+        : "지금 취소하면 늦은 취소로 기록되지 않아요.",
     open ? "자리는 다른 사람에게 열려요" : NO_REAPPLY,
   ].join(" ");
+
+/** 내보내진 사람에게 보여준다. 모르는 이유는 적지 않는다. */
+export const removedMessage = (reason: string | null) =>
+  `${reason === null ? "" : `이유: ${reason}. `}내 취소나 노쇼 기록에는 남지 않아요`;
+
+/** `기다리는 신청자 2명과 참가자 3명`. 0명인 쪽은 뺀다. */
+export const peopleLabel = (applicants: number, participants: number) =>
+  [
+    ...(applicants > 0 ? [`기다리는 신청자 ${applicants}명`] : []),
+    ...(participants > 0 ? [`참가자 ${participants}명`] : []),
+  ].join("과 ");
 
 /** 모임을 취소하기 전에 함께 취소되는 사람을 알린다. */
 export function cancelMessage(applicants: number, participants: number): string {

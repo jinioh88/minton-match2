@@ -29,6 +29,9 @@ export type SlotDraft = {
   high: SkillLevel | null;
   low: SkillLevel | null;
   capacity: number;
+  /** 이미 올린 구간의 번호와 승인한 사람 수. 새로 더한 구간에는 없다. */
+  slotId?: number;
+  taken?: number;
 };
 
 /** 적고 있는 모임. 이 탭에 저장했다가 이어서 적는다. */
@@ -156,7 +159,7 @@ const feeWon = ({ free, fee }: MeetupDraft) => (free ? 0 : fee === "" ? null : N
 export const feeError = (draft: MeetupDraft) =>
   (feeWon(draft) ?? 0) > MAX_FEE ? "참가비는 10만 원까지 적을 수 있어요" : null;
 
-const reservedOf = ({ reserved }: MeetupDraft) =>
+export const reservedOf = ({ reserved }: MeetupDraft) =>
   LEVELS.flatMap((skillLevel) => {
     const count = reserved[skillLevel] ?? 0;
     return count > 0 ? [{ skillLevel, count }] : [];
@@ -185,20 +188,30 @@ export function toRequest(draft: MeetupDraft, area: Area) {
   };
 }
 
-/** 올린 뒤에 보일 카드. 주최자의 급수가 모인 사람에 들어간다. */
-export function previewCard(draft: MeetupDraft, area: Area, myLevel: SkillLevel): Card {
-  const { slots, ...request } = toRequest(draft, area);
-  const counts = new Map(reservedOf(draft).map(({ skillLevel, count }) => [skillLevel, count]));
-  counts.set(myLevel, (counts.get(myLevel) ?? 0) + 1);
+/** 올린 뒤에 보일 카드. `joined`는 확보한 인원 말고 모인 사람이고 주최자도 들어간다. */
+export function previewCard(
+  draft: MeetupDraft,
+  area: Area,
+  joined: { skillLevel: SkillLevel; count: number }[],
+): Card {
+  const { slots: requested, ...request } = toRequest(draft, area);
+  const slots = requested.map((slot, index) => ({
+    ...slot,
+    seatsLeft: slot.capacity - (draft.slots[index].taken ?? 0),
+  }));
+  const counts = new Map<SkillLevel, number>();
+  for (const { skillLevel, count } of [...reservedOf(draft), ...joined]) {
+    counts.set(skillLevel, (counts.get(skillLevel) ?? 0) + count);
+  }
   const response: CardResponse = {
     ...request,
     status: "OPEN",
     area,
-    slots: slots.map((slot) => ({ ...slot, seatsLeft: slot.capacity })),
+    slots,
     composition: [...counts].map(([skillLevel, count]) => ({ skillLevel, count })),
     beginnerSeatsLeft: slots
       .filter(({ minSkillLevel }) => minSkillLevel === "BEGINNER")
-      .reduce((total, { capacity }) => total + capacity, 0),
+      .reduce((total, { seatsLeft }) => total + seatsLeft, 0),
   };
   return toCard(response);
 }

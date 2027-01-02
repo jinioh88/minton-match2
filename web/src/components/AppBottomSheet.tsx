@@ -86,13 +86,15 @@ export function NoticeSheet({
   );
 }
 
-/** 되돌릴 수 없는 일을 확인받는다. 처리하는 동안에는 닫히지 않는다. */
+/** 되돌릴 수 없거나 다른 사람에게 알리는 일을 확인받는다. 처리하는 동안에는 닫히지 않는다. */
 export function ConfirmSheet({
   open,
   onClose,
   title,
   children,
   confirmLabel,
+  kind = "danger",
+  blocked = false,
   onConfirm,
   loading = false,
   error,
@@ -102,6 +104,9 @@ export function ConfirmSheet({
   title: string;
   children: React.ReactNode;
   confirmLabel: string;
+  kind?: "primary" | "danger";
+  /** 누를 수 없고 `confirmLabel`이 곧 이유다. */
+  blocked?: boolean;
   onConfirm: () => void;
   loading?: boolean;
   error?: string | null;
@@ -119,7 +124,7 @@ export function ConfirmSheet({
           <AppButton kind="secondary" onClick={close}>
             그대로 두기
           </AppButton>
-          <AppButton kind="danger" loading={loading} onClick={onConfirm}>
+          <AppButton kind={kind} blocked={blocked} loading={loading} onClick={onConfirm}>
             {confirmLabel}
           </AppButton>
         </>

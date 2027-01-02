@@ -9,10 +9,13 @@ export function MeetupCard({
   card,
   href,
   tag = <CardTag card={card} />,
+  note,
 }: {
   card: Card;
   href?: string;
   tag?: React.ReactNode;
+  /** 장소 아래에 더하는 한 줄. */
+  note?: string | null;
 }) {
   const content = (
     <>
@@ -20,6 +23,7 @@ export function MeetupCard({
         <strong className={styles.cardTitle}>{card.period}</strong> {tag}
       </span>
       <span>{card.location}</span>
+      {note && <strong>{note}</strong>}
       <GradeLine composition={card.composition} slots={card.slots} />
       <span className={styles.note}>
         {card.slots.map((slot) => `${slot.label} ${seatsLabel(slot)}`).join(" · ")}

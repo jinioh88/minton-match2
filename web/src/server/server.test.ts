@@ -7,7 +7,7 @@ import { POST as logout } from "@/app/api/auth/logout/route";
 import { POST as refresh } from "@/app/api/auth/refresh/route";
 import { POST as signup } from "@/app/api/auth/signup/route";
 import { GET as findMeetups, POST as createMeetup } from "@/app/api/meetups/route";
-import { GET as getMeetup } from "@/app/api/meetups/[meetupId]/route";
+import { GET as getMeetup, PATCH as updateMeetup } from "@/app/api/meetups/[meetupId]/route";
 import { POST as approve } from "@/app/api/applications/[applicationId]/approve/route";
 import { POST as reject } from "@/app/api/applications/[applicationId]/reject/route";
 import { GET as getMyMeetups } from "@/app/api/members/me/meetups/route";
@@ -17,6 +17,7 @@ import { POST as cancelMeetup } from "@/app/api/meetups/[meetupId]/cancel/route"
 import { POST as closeMeetup } from "@/app/api/meetups/[meetupId]/close/route";
 import { GET as getParticipants } from "@/app/api/meetups/[meetupId]/participants/route";
 import { DELETE as leave } from "@/app/api/meetups/[meetupId]/participants/me/route";
+import { POST as remove } from "@/app/api/participants/[participantId]/remove/route";
 import { POST as completeProfile } from "@/app/api/members/me/profile/route";
 
 const SITE = "http://localhost:3000";
@@ -204,6 +205,7 @@ test("모임 올리기는 다른 사이트에서 부를 수 없다", async () =>
 
 const meetupOf = (meetupId: string) => ({ params: Promise.resolve({ meetupId }) });
 const applicationOf = (applicationId: string) => ({ params: Promise.resolve({ applicationId }) });
+const participantOf = (participantId: string) => ({ params: Promise.resolve({ participantId }) });
 type Options = Parameters<typeof post>[1];
 
 const CHANGES: [string, (options: Options, id: string) => Promise<Response>, string, string][] = [
@@ -214,6 +216,8 @@ const CHANGES: [string, (options: Options, id: string) => Promise<Response>, str
   ["모임 취소", (o, id) => cancelMeetup(post("/", o), meetupOf(id)), "POST", "/meetups/7/cancel"],
   ["승인", (o, id) => approve(post("/", o), applicationOf(id)), "POST", "/applications/7/approve"],
   ["거절", (o, id) => reject(post("/", o), applicationOf(id)), "POST", "/applications/7/reject"],
+  ["글 수정", (o, id) => updateMeetup(post("/", o), meetupOf(id)), "PATCH", "/meetups/7"],
+  ["내보내기", (o, id) => remove(post("/", o), participantOf(id)), "POST", "/participants/7/remove"],
 ];
 
 test.each(CHANGES)("%s은 이 사이트에서 로그인한 회원만 할 수 있다", async (_, call, method, path) => {

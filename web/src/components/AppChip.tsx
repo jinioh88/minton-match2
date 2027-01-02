@@ -3,18 +3,22 @@ import styles from "./AppChip.module.css";
 
 type Props = {
   children: string;
-  selected: boolean;
+  /** 고르는 칩이 아니라 누르는 버튼이면 없다. */
+  selected?: boolean;
+  /** 같은 글자의 칩이 여럿일 때 낭독기가 읽는 이름. */
+  label?: string;
   onClick: () => void;
   /** 누르면 고르는 창이 열린다. */
   opensSheet?: boolean;
 };
 
-export function AppChip({ children, selected, onClick, opensSheet }: Props) {
+export function AppChip({ children, selected, label, onClick, opensSheet }: Props) {
   return (
     <button
       type="button"
       className={styles.chip}
       aria-pressed={selected}
+      aria-label={label}
       aria-haspopup={opensSheet ? "dialog" : undefined}
       onClick={onClick}
     >

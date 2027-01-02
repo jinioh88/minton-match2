@@ -1,14 +1,18 @@
 import { clearLayers } from "./history-layers";
 
-type NavigationEntry = { url: string | null; index: number };
+type NavigationEntry = { url: string | null; index: number; sameDocument: boolean };
 type NavigationApi = { currentEntry: NavigationEntry | null; entries: () => NavigationEntry[] };
 
-/** 브라우저에서 바로 앞의 화면. 다른 사이트이거나 알 수 없는 브라우저면 `null`이다. */
-function previousPath(): string | null {
+function previousEntry(): NavigationEntry | null {
   const { navigation } = window as unknown as { navigation?: NavigationApi };
   const current = navigation?.currentEntry;
   if (!navigation || !current) return null;
-  const previous = navigation.entries().find(({ index }) => index === current.index - 1);
+  return navigation.entries().find(({ index }) => index === current.index - 1) ?? null;
+}
+
+/** 브라우저에서 바로 앞의 화면. 다른 사이트이거나 알 수 없는 브라우저면 `null`이다. */
+function previousPath(): string | null {
+  const previous = previousEntry();
   return previous?.url ? new URL(previous.url).pathname : null;
 }
 
@@ -22,12 +26,21 @@ type Router = {
   back: () => void;
   push: (path: string) => void;
   replace: (path: string) => void;
+  refresh: () => void;
 };
 
 /** 하던 일을 마치고 `path`로 돌아간다. 뒤로 가도 지금 화면이 다시 나오지 않는다. */
-export async function returnTo(router: Router, path: string): Promise<void> {
+export async function returnTo(
+  router: Router,
+  path: string,
+  /** 서버가 그린 화면의 내용을 바꿨는지. 돌아간 화면들이 옛 내용을 잠깐 보여주지 않게 한다. */
+  { changed = false } = {},
+): Promise<void> {
   await clearLayers();
-  if (previousPath() === path) router.back();
+  const goingBack = previousPath() === path;
+  // 다른 문서로 떠나면서 새로 읽으면, 끊긴 요청 때문에 Next.js가 지금 주소를 다시 연다(WebKit).
+  if (changed && !(goingBack && previousEntry()?.sameDocument === false)) router.refresh();
+  if (goingBack) router.back();
   else router.replace(path);
 }
 
