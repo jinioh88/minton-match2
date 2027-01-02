@@ -245,6 +245,25 @@ void main() {
     expect(find.text('승인됐어요'), findsNothing);
   });
 
+  testWidgets('낭독기가 배너의 제목과 본문을 바로 읽고, 버튼은 따로 누른다', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final push = _push();
+    await _app(tester, push);
+    push.receive(pushMessage('APPLICATION_APPROVED'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('승인됐어요')),
+      isSemantics(label: '승인됐어요\n목 12/31 14:00 한빛체육관', isLiveRegion: true),
+    );
+    for (final label in ['닫기', '보기']) {
+      expect(
+        tester.getSemantics(find.text(label)),
+        isSemantics(label: label, isButton: true, hasTapAction: true),
+      );
+    }
+    semantics.dispose();
+  });
+
   testWidgets('다른 회원의 알림은 배너로도 보여주지 않는다', (tester) async {
     final push = _push();
     final app = await _app(tester, push);

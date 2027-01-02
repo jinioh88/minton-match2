@@ -40,9 +40,9 @@ class AppNoticeBanner extends StatelessWidget {
             // 글자를 아주 크게 키워도 버튼은 화면 안에 남는다.
             Flexible(
               child: SingleChildScrollView(
-                child: Semantics(
-                  liveRegion: true,
-                  child: MergeSemantics(
+                child: MergeSemantics(
+                  child: Semantics(
+                    liveRegion: true,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
